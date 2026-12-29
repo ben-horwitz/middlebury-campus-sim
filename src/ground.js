@@ -27,7 +27,7 @@ function paint(ctx, data, field, s, mask) {
     ctx.strokeStyle = mask ? '#fff' : palette[k];
     for (const p of data.paths) if (p.k === k) {
       const pts = toPts(p.p);
-      ctx.lineWidth = (p.w + (mask ? 2 : 0)) * s;
+      ctx.lineWidth = (p.w + (mask === true ? 2 : 0)) * s;
       ctx.beginPath(); ctx.moveTo(X(pts[0][0]), Z(pts[0][1]));
       for (const q of pts) ctx.lineTo(X(q[0]), Z(q[1]));
       ctx.stroke();
@@ -57,7 +57,7 @@ function markings(ctx, r, a, s, X, Z, fields) {
   }
 }
 
-export function paintGround(data, field, renderer) {
+export function paintGround(data, field, renderer, litter = () => {}) {
   const s = Math.min(2, 4096 / Math.max(field.W, field.D)); // pixels per metre
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(field.W * s); canvas.height = Math.ceil(field.D * s);
@@ -76,7 +76,9 @@ export function paintGround(data, field, renderer) {
     ctx.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.035)' : 'rgba(255,255,255,0.035)';
     ctx.fillRect(r() * canvas.width, r() * canvas.height, 1 + r() * 2 * s, 1 + r() * 2 * s);
   }
-  const tex = new THREE.CanvasTexture(canvas);
+  litter(ctx, x => (x - field.x0) * s, z => (z - field.z0) * s, s); // fallen leaves (trees.js)
+  paint(ctx, { ...data, areas: [] }, field, s, false);              // swept paths and roads stay clear of them
+  const tex = new THREE.CanvasTexture(canvas); tex.flipY = false;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
@@ -90,5 +92,18 @@ export function paintGround(data, field, renderer) {
     const i = Math.floor(x - field.x0), j = Math.floor(z - field.z0);
     return i < 0 || j < 0 || i >= m.width || j >= m.height || px[(j * m.width + i) * 4] > 127;
   };
-  return { texture: tex, blocked };
+
+  // what the plows clear: roads, paths, steps and paving, 2 px per metre, and the same blurred (~4 m) to know its edges
+  const w = Math.min(3200, Math.ceil(field.W * 2)), d = Math.min(3200, Math.ceil(field.D * 2)), c = document.createElement('canvas'); c.width = w; c.height = d;
+  const pc = c.getContext('2d', { willReadFrequently: true }), k = w / field.W; pc.fillStyle = '#000'; pc.fillRect(0, 0, w, d);
+  paint(pc, { areas: data.areas.filter(a => a.k === 'paving'), paths: data.paths }, field, k, 'plow');
+  const img = pc.getImageData(0, 0, w, d).data, plow = new Uint8Array(w * d); for (let i = 0; i < plow.length; i++) plow[i] = img[i * 4];
+  const q = 8, nw = Math.ceil(w / q), nd = Math.ceil(d / q), near = new Uint8Array(nw * nd);
+  for (let j = 0; j < nd; j++) for (let i = 0; i < nw; i++) { let t = 0; for (let b = 0; b < q; b++) for (let a = 0; a < q; a++) t += plow[Math.min(d - 1, j * q + b) * w + Math.min(w - 1, i * q + a)]; near[j * nw + i] = t / (q * q); }
+  const map = (a, W, H) => { const t = new THREE.DataTexture(a, W, H, THREE.RedFormat); t.unpackAlignment = 1; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
+  const read = (a, W, H) => (x, z) => { // bilinear, as the GPU reads it
+    const u = Math.min(W - 1.001, Math.max(0, (x - field.x0) / field.W * W - 0.5)), v = Math.min(H - 1.001, Math.max(0, (z - field.z0) / field.D * H - 0.5)), i = u | 0, j = v | 0, f = u - i, g = v - j, o = j * W + i;
+    return ((a[o] * (1 - f) + a[o + 1] * f) * (1 - g) + (a[o + W] * (1 - f) + a[o + W + 1] * f) * g) / 255;
+  };
+  return { texture: tex, blocked, plowTexture: map(plow, w, d), nearTexture: map(near, nw, nd), plowed: read(plow, w, d), near: read(near, nw, nd) };
 }

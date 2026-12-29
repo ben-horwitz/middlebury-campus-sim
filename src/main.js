@@ -5,11 +5,14 @@
 // landmarks, tree cells (one InstancedMesh per prototype per cell), the player. Everything shares the uniforms and
 // shader chunks in look.js.
 import * as THREE from 'three';
-import { makeHeightField, buildTerrain } from './terrain.js';
+import { makeHeightField, buildTerrain, buildGrass } from './terrain.js';
 import { paintGround } from './ground.js';
 import { buildBuildings } from './buildings.js';
-import { buildTrees } from './trees.js';
-import { buildSky } from './sky.js';
+import { placeTrees, paintLitter, buildTrees } from './trees.js';
+import { buildSky, buildHorizon } from './sky.js';
+import { createShadows } from './shadows.js';
+import { createSnow } from './snow.js';
+import { U, SEASONS, setSeason, setWeather } from './look.js';
 import { createPlayer } from './player.js';
 import { installDebug } from './debug.js';
 import { LANDMARKS, buildLandmarks } from './landmarks/index.js';
@@ -42,38 +45,53 @@ async function main() {
   if (!canvas.getContext('webgl2')) fail('This needs WebGL 2. Try a recent Chrome, Firefox or Safari.');
   const name = new URLSearchParams(location.search).get('data') || DEFAULT;
   bar(0.02, `Loading ${name}`);
-  const data = await load(name);
-  const style = await fetch(`data/${encodeURIComponent(name)}-style.json`).then(r => (r.ok ? r.json() : null)).catch(() => null); // optional
+  const optional = f => fetch(`data/${encodeURIComponent(name)}-${f}.json`).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const [data, style, horizon] = await Promise.all([load(name), optional('style'), optional('horizon')]);
   if (style) data.fields = style.fields;
   if (style) for (const b of data.buildings) { const { name: _, ...s } = style.buildings[b.id] || {}; b.style = s; if (s.towers) b.towers = s.towers; }
-  const credits = data.credits || [];
+  const credits = [...(data.credits || []), ...(horizon?.credit ? [horizon.credit] : [])];
   $('credit-more').textContent = credits.filter(c => !c.includes('OpenStreetMap')).map(c => ` · ${c}`).join(''); // the OSM credit is always in the HTML
   const slow = setTimeout(() => bar(0.6, 'Still building: big campuses take a while'), 12000);
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const renderer = new THREE.WebGLRenderer({ canvas, context: canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' }) }); // opaque: leaf edges use alpha for coverage only
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
 
-  bar(0.45, 'Terrain and ground'); await tick();
+  bar(0.45, 'Buildings'); await tick();
   const field = makeHeightField(data.terrain), { heightAt } = field;
-  const ground = paintGround(data, field, renderer);
-  scene.add(buildTerrain(field, ground.texture));
-
-  bar(0.6, 'Buildings'); await tick();
   const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS)));
   const landmarks = buildLandmarks(buildings.records, heightAt);
-  scene.add(buildings.group, landmarks.group);
 
-  bar(0.8, 'Trees and sky'); await tick();
-  const trees = buildTrees(data, heightAt, buildings, ground);
-  const sky = buildSky();
-  scene.add(trees.group, sky.mesh);
+  bar(0.6, 'Ground'); await tick();
+  let pts = [];
+  const ground = paintGround(data, field, renderer, (...a) => { pts = placeTrees(data, buildings, { blocked: () => false }); paintLitter(pts)(...a); });
+  const terrain = buildTerrain(field, ground, !horizon), grass = buildGrass();
 
-  const player = createPlayer({ camera, dom: canvas, heightAt, buildings });
+  bar(0.75, 'Growing trees'); await tick();
+  const trees = buildTrees(pts, heightAt, renderer), sky = buildSky(), far = horizon && buildHorizon(horizon);
+  const snow = createSnow({ field, ground, heightAt });
+  scene.add(sky.mesh, terrain, buildings.group, landmarks.group, trees.group, grass, ...snow.group); if (far) scene.add(far);
+  bar(0.9, 'Light'); await tick();
+
+  const player = createPlayer({ camera, dom: canvas, heightAt, buildings, snow });
   scene.add(player.rig);
+  const shadows = createShadows({ renderer, scene, player: player.rig, onPass: trees.forShadow, hide: [sky.mesh, terrain, grass, ...snow.group, ...(far ? [far] : [])] });
+
+  // ---- season and weather: the buttons, keys 1 and 2, N for snowfall, ?season=winter in the address
+  const SKY = [0, 0.45, 0.92], SAY = ['Let it snow', 'Snow harder', 'Stop the snow']; let level = 0, over = 0, season = '';
+  const choose = s => {
+    season = s; U.uOvercast.value = over = 0; if (s === 'fall') level = 0; snow.state.fall = SKY[level]; setSeason(s); grass.visible = s === 'fall'; shadows.refresh();
+    for (const b of document.querySelectorAll('[data-season]')) b.setAttribute('aria-pressed', String(b.dataset.season === s)); $('snowfall').hidden = s !== 'winter'; $('snowfall').textContent = SAY[level];
+  };
+  const snowfall = () => { if (season !== 'winter') choose('winter'); level = (level + 1) % 3; snow.state.fall = SKY[level]; $('snowfall').textContent = SAY[level]; };
+  for (const b of document.querySelectorAll('[data-season]')) b.addEventListener('click', () => { choose(b.dataset.season); canvas.focus(); });
+  $('snowfall').addEventListener('click', () => { snowfall(); canvas.focus(); });
+  addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey) return; if (e.code === 'Digit1') choose('fall'); if (e.code === 'Digit2') choose('winter'); if (e.code === 'KeyN') snowfall(); });
+  const asked = new URLSearchParams(location.search).get('season'); choose(asked in SEASONS ? asked : 'fall');
+
   // spawn at the campus's start point (else the origin), or the nearest point to it outside every building (spiral search)
   const start = SPAWN[name] || { x: 0, z: 0, yaw: 0 };
-  player.look(start.yaw, start.pitch);
+  player.look(start.yaw, start.pitch); player.state.yaw = start.yaw;
   for (let k = 0, a = 0; k < 400; k++, a += 0.7) {
     const r = k * 0.8, x = start.x + Math.cos(a) * r, z = start.z + Math.sin(a) * r;
     if (!buildings.grid.at(x, z).some(b => inside(b.rings, x, z))) { player.go(x, z); break; }
@@ -113,20 +131,31 @@ async function main() {
   };
   addEventListener('resize', resize); resize();
 
+  const focus = new THREE.Vector3(), aim = new THREE.Vector3();
   const frame = dt => {
-    player.update(dt);
+    U.uTime.value += dt; player.update(dt);
     const fc = window.toolkit?.freeCam; // debug: a free camera { pos: [x, y, z], at: [x, y, z] }
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
-    sky.update(camera.position); trees.update(camera.position);
+    camera.updateMatrixWorld(); sky.update(camera.position);
+    const walking = !player.state.fly && !fc, want = snow.state.sky; snow.update(dt, player.pos, camera, renderer.domElement.height, !player.state.fly);
+    if (Math.abs(want - over) > 0.004) { over = want; setWeather(over); }
+    // shadows follow you; from the air, the ground you are looking at
+    if (walking) focus.copy(player.pos); else { camera.getWorldDirection(aim); const t = aim.y < -0.05 ? Math.min(160, (camera.position.y - heightAt(camera.position.x, camera.position.z)) / -aim.y) : 60; focus.copy(camera.position).addScaledVector(aim, t); focus.y = heightAt(focus.x, focus.z); }
+    shadows.update(focus, player.rig.visible); trees.select(camera);
     place(performance.now());
     renderer.render(scene, camera);
   };
   const info = { name, buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats };
-  installDebug({ renderer, frame, player, heightAt, info });
+  installDebug({ renderer, frame, player, heightAt, info, snow, choose, snowfall });
   console.info('toolkit: built', info);
 
-  let last = performance.now();
-  renderer.setAnimationLoop(t => { frame(Math.min(0.1, (t - last) / 1000)); last = t; });
+  // keep it smooth: if frames run long for a while, draw fewer pixels; if there is room, draw more
+  let last = performance.now(), slowFor = 0, ratio = renderer.getPixelRatio(); const best = ratio;
+  renderer.setAnimationLoop(t => {
+    const ms = t - last; last = t; frame(Math.min(0.1, ms / 1000)); if (ms > 400) return;
+    slowFor += ms > 27 ? 1 : ms < 18 ? -0.25 : 0; slowFor = Math.max(-300, slowFor);
+    if (slowFor > 45 && ratio > 0.6) { ratio = Math.max(0.6, ratio * 0.84); renderer.setPixelRatio(ratio); slowFor = 0; } else if (slowFor <= -300 && ratio < best) { ratio = Math.min(best, ratio * 1.1); renderer.setPixelRatio(ratio); slowFor = 0; }
+  });
   clearTimeout(slow);
   bar(1, '');
   $('loading').classList.add('done');

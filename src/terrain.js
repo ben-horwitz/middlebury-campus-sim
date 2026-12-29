@@ -5,7 +5,7 @@
 // repeats exactly that: bilinear at the four lattice corners, then the triangle the point falls in. So the player,
 // trees and building pads sit on the drawn surface, never floating or sinking.
 import * as THREE from 'three';
-import { U, LIGHT, FOG, palette } from './look.js';
+import { U, COMMON, LIGHT, FOG } from './look.js';
 
 export function makeHeightField(t) {
   const { x0, z0, dx, dz, nx, nz, h } = t;
@@ -27,57 +27,108 @@ export function makeHeightField(t) {
   return { heightAt, grid, x0, z0, W, D, sx, sz, cx, cz };
 }
 
-// The terrain mesh, textured with the painted ground canvas (ground.js) in world space, plus an apron out to the
-// horizon so the edge of the data never shows as a cliff against the sky.
-export function buildTerrain(field, groundTex) {
-  const { grid, x0, z0, W, D, sx, sz, cx, cz } = field;
-  const pos = [], idx = [];
-  for (let j = 0; j <= sz; j++) for (let i = 0; i <= sx; i++) {
-    const x = x0 + i * cx, z = z0 + j * cz;
-    pos.push(x, grid(x, z), z);
-  }
-  const row = sx + 1;
-  for (let j = 0; j < sz; j++) for (let i = 0; i < sx; i++) {
-    const a = j * row + i, b = a + 1, c = a + row, d = c + 1;
-    idx.push(a, c, b, c, d, b); // diagonal c-b: heightAt() splits the same way
-  }
-  // apron: every border vertex is pushed 8 km straight out at its own height, so the ground runs on to the horizon
-  // with no seam or gap (outside the data it takes the plain ground colour)
-  const ring = [];
-  for (let i = 0; i <= sx; i++) ring.push(i);
-  for (let j = 1; j <= sz; j++) ring.push(j * row + sx);
-  for (let i = sx - 1; i >= 0; i--) ring.push(sz * row + i);
-  for (let j = sz - 1; j >= 1; j--) ring.push(j * row);
-  const base = pos.length / 3, mx = x0 + W / 2, mz = z0 + D / 2;
-  ring.forEach(v => {
-    const x = pos[v * 3], z = pos[v * 3 + 2];
-    const ox = Math.abs(x - mx) > W / 2 - 0.01 ? Math.sign(x - mx) : 0, oz = Math.abs(z - mz) > D / 2 - 0.01 ? Math.sign(z - mz) : 0;
-    pos.push(x + ox * 8000, pos[v * 3 + 1], z + oz * 8000);
-  });
-  ring.forEach((v, k) => { const w = ring[(k + 1) % ring.length], s0 = base + k, s1 = base + (k + 1) % ring.length; idx.push(v, w, s0, w, s1, s0); });
+// What every ground shader reads: the painted map, the plowed mask and its blur, and the lattice heights.
+export const groundUniforms = { uMap: { value: null }, uPlow: { value: null }, uNear: { value: null }, uHeight: { value: null }, uRect: { value: new THREE.Vector4() }, uLat: { value: new THREE.Vector4() }, uFresh: { value: 0 } };
 
+export const GROUND = /* glsl */`
+uniform sampler2D uMap, uPlow, uNear; uniform highp sampler2D uHeight; uniform vec4 uRect, uLat; uniform float uFresh;
+vec2 guv(vec2 p) { return (p - uRect.xy) / uRect.zw; }
+float groundY(vec2 p) {                                              // the same two triangles per cell as heightAt()
+  ivec2 n = textureSize(uHeight, 0); vec2 f = clamp((p - uLat.xy) / uLat.zw, vec2(0.0), vec2(n) - 1.001); ivec2 i = ivec2(f); f -= vec2(i);
+  float a = texelFetch(uHeight, i, 0).r, b = texelFetch(uHeight, i + ivec2(1, 0), 0).r, c = texelFetch(uHeight, i + ivec2(0, 1), 0).r, d = texelFetch(uHeight, i + 1, 0).r;
+  return f.x + f.y <= 1.0 ? a + (b - a) * f.x + (c - a) * f.y : d + (c - d) * (1.0 - f.x) + (b - d) * (1.0 - f.y);
+}
+float vn0(vec2 p) { return textureLod(uNoise, (p + 0.5) / 256.0, 0.0).r; }
+float snowDepth(vec2 p) {                                            // metres; depthAt() in snow.js is the same function
+  float k = textureLod(uPlow, guv(p), 0.0).r, s = textureLod(uNear, guv(p), 0.0).r;
+  float d = uSnow * (0.72 + 0.36 * vn0(p * 0.11) + 0.12 * vn0(p * 0.9) + 0.75 * smoothstep(0.04, 0.4, s) * (1.0 - k) * (0.7 + 0.6 * vn0(p * 0.45)));
+  return mix(d, 0.012 + uFresh, smoothstep(0.25, 0.7, k));
+}`;
+
+// The ground's look, shared by the terrain and the fine snow surface (which defines TRAIL and trail(p)).
+export const SURFACE = /* glsl */`
+varying vec3 vWorld;
+void main() {
+  if (uDepthPass > 0.5) { gl_FragColor = vec4(1.0); return; }
+  vec2 p = vWorld.xz, uv = guv(p); float dist = distance(vWorld, cameraPosition), close = 1.0 - smoothstep(10.0, 45.0, dist), mid = 1.0 - smoothstep(60.0, 260.0, dist);
+  vec3 dx = dFdx(vWorld), dy = dFdy(vWorld), n;
+  float e = 3.0; n = normalize(vec3(groundY(p - vec2(e, 0.0)) - groundY(p + vec2(e, 0.0)), 2.0 * e, groundY(p - vec2(0.0, e)) - groundY(p + vec2(0.0, e))));
+  vec3 a = texture2D(uMap, uv).rgb; float k = texture2D(uPlow, uv).r, hard = smoothstep(0.35, 0.65, k), ao = 1.0;
+  // turf: patches, clumps, then blades; paving: aggregate and stains
+  float turf = 0.62 + 0.5 * fbm(p * 0.35) + mid * 0.45 * (fbm(p * 3.1) - 0.5) + close * 0.9 * (vnoise(p * vec2(31.0, 24.0)) - 0.5) + close * 0.5 * (vnoise(p * 9.0) - 0.5);
+  vec3 dry = vec3(0.30, 0.24, 0.10);
+  vec3 lawn = mix(a, dry * 0.8, 0.34 * smoothstep(0.5, 0.75, fbm(p * 0.13 + 7.0))) * turf;
+  vec3 pave = a * (0.84 + 0.22 * fbm(p * 0.8) + close * 0.28 * (vnoise(p * 45.0) - 0.5));
+  vec3 c = mix(lawn, pave, hard);
+  if (uWinter > 0.5) {
+    float d0 = snowDepth(p), g = dist < 30.0 ? 0.05 : 0.6;
+    float hx = snowDepth(p + vec2(g, 0.0)), hz = snowDepth(p + vec2(0.0, g)), h0 = d0;
+    #ifdef TRAIL
+      float t = trail(p), r = 0.05; h0 -= t; hx = snowDepth(p + vec2(r, 0.0)) - trail(p + vec2(r, 0.0)); hz = snowDepth(p + vec2(0.0, r)) - trail(p + vec2(0.0, r)); g = r;
+      ao = clamp(1.0 - 1.9 * max(t, 0.0), 0.42, 1.0);
+    #endif
+    n = normalize(n + vec3(h0 - hx, 0.0, h0 - hz) / g * mix(0.0, 0.85, mid));
+    n = normalize(n + close * 0.13 * vec3(vnoise(p * 14.0) - 0.5, 0.0, vnoise(p * 14.0 + 90.0) - 0.5) + mid * 0.09 * vec3(vnoise(p * vec2(1.3, 0.6)) - 0.5, 0.0, vnoise(p * vec2(1.3, 0.6) + 60.0) - 0.5)); // crust and wind ripple
+    // swept walks: crust and slush left in patches, thicker at the edges, whole again as fresh snow settles
+    float left = fbm(p * 0.9) * 0.75 + vnoise(p * 6.0) * 0.25 + 0.30 * (1.0 - smoothstep(0.55, 1.0, k)) + uFresh * 16.0;
+    float cover = mix(1.0, smoothstep(0.52, 0.66, left), hard);
+    vec3 snow = SNOW * (0.95 + 0.06 * fbm(p * 0.6)); snow = mix(snow, vec3(0.62, 0.62, 0.62), 0.55 * hard * (1.0 - smoothstep(0.0, 0.03, uFresh)) * vnoise(p * 2.0)); // trodden grey
+    c = mix(a * 0.62, snow, cover);
+  }
+  c = shade(c, n, vWorld, ao);
+  if (uWinter > 0.5) { // a few crystals catch the sun
+    vec2 s = floor(p * 42.0); vec3 v = normalize(cameraPosition - vWorld), q = fract(sin(vec3(dot(s, vec2(12.9, 78.2)), dot(s, vec2(39.3, 11.1)), dot(s, vec2(73.1, 52.2)))) * 43758.5) - 0.5;
+    c += uSun * close * sunlight(vWorld, n) * smoothstep(0.996, 1.0, dot(normalize(n + q * 1.4), normalize(v + uSunDir))) * 0.5 * (1.0 - smoothstep(0.08, 0.30, length(fract(p * 42.0) - 0.5))) * (1.0 - hard);
+  }
+  gl_FragColor = vec4(film(fog(c, vWorld)), 1.0);
+  #include <colorspace_fragment>
+}`;
+
+// The terrain mesh, textured with the painted ground canvas (ground.js) in world space. Past its edge the country goes
+// on in the horizon mesh (sky.js), or, for a campus without one, in a flat apron.
+export function buildTerrain(field, ground, apron) {
+  const { grid, x0, z0, W, D, sx, sz, cx, cz } = field, row = sx + 1, pos = [], idx = [], h = new Float32Array(row * (sz + 1));
+  for (let j = 0; j <= sz; j++) for (let i = 0; i <= sx; i++) { const x = x0 + i * cx, z = z0 + j * cz, y = grid(x, z); h[j * row + i] = y; pos.push(x, y, z); }
+  for (let j = 0; j < sz; j++) for (let i = 0; i < sx; i++) { const a = j * row + i, b = a + 1, c = a + row, d = c + 1; idx.push(a, c, b, c, d, b); } // diagonal c-b: heightAt() splits the same way
+  if (apron) for (const [x, z, w, d] of [[x0 - 8000, z0 - 8000, W + 16000, 8000], [x0 - 8000, z0 + D, W + 16000, 8000], [x0 - 8000, z0, 8000, D], [x0 + W, z0, 8000, D]]) {
+    const k = pos.length / 3, y = grid(x0, z0); pos.push(x, y, z, x + w, y, z, x, y, z + d, x + w, y, z + d); idx.push(k, k + 2, k + 1, k + 2, k + 3, k + 1);
+  }
+  const tex = new THREE.DataTexture(h, row, sz + 1, THREE.RedFormat, THREE.FloatType); tex.needsUpdate = true;
+  Object.assign(groundUniforms.uMap, { value: ground.texture }); groundUniforms.uPlow.value = ground.plowTexture; groundUniforms.uNear.value = ground.nearTexture; groundUniforms.uHeight.value = tex;
+  groundUniforms.uRect.value.set(x0, z0, W, D); groundUniforms.uLat.value.set(x0, z0, cx, cz);
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { ...U, uMap: { value: groundTex }, uRect: { value: new THREE.Vector4(x0, z0, W, D) }, uEdge: { value: new THREE.Color(palette.ground) } },
-    vertexShader: /* glsl */`
-      varying vec3 vWorld, vN;
-      void main() { vWorld = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: /* glsl */`${LIGHT}${FOG}
-      uniform sampler2D uMap; uniform vec4 uRect; uniform vec3 uEdge;
-      varying vec3 vWorld, vN;
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeBoundingSphere();
+  return new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    uniforms: { ...U, ...groundUniforms },
+    vertexShader: 'varying vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `${LIGHT}${FOG}${GROUND}${SURFACE}`,
+  }));
+}
+
+// Grass: 14,000 small tufts in a square that wraps around the camera. All of it happens in the vertex shader.
+export function buildGrass() {
+  const SIDE = 34, N = 14000, blade = [], tint = [];
+  for (let b = 0; b < 5; b++) { const a = b * 2.4, r = 0.03 + 0.012 * b, w = 0.008, x = Math.cos(a) * r, z = Math.sin(a) * r, lean = 0.03 + 0.012 * b; blade.push(x - Math.sin(a) * w, 0, z + Math.cos(a) * w, x + Math.sin(a) * w, 0, z - Math.cos(a) * w, x + Math.cos(a) * lean, 0.055 + 0.012 * ((b * 3) % 4), z + Math.sin(a) * lean); tint.push(0, 0, 1); }
+  const g = new THREE.InstancedBufferGeometry(); g.instanceCount = N; g.setAttribute('position', new THREE.Float32BufferAttribute(blade, 3)); g.setAttribute('aTip', new THREE.Float32BufferAttribute(tint, 1));
+  const s = new Float32Array(N * 4); for (let i = 0; i < s.length; i++) s[i] = Math.random(); g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(s, 4));
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, uniforms: { ...U, ...groundUniforms },
+    vertexShader: /* glsl */`${COMMON}${GROUND}
+      attribute float aTip; attribute vec4 aSeed; varying vec3 vWorld, vCol;
       void main() {
-        vec2 uv = (vWorld.xz - uRect.xy) / uRect.zw;
-        bool off = any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)));
-        vec3 albedo = off ? uEdge : texture2D(uMap, vec2(uv.x, 1.0 - uv.y)).rgb;
-        gl_FragColor = vec4(fog(twoTone(albedo, normalize(vN), 1.0), vWorld), 1.0);
+        vec2 side = vec2(${SIDE.toFixed(1)}), p = cameraPosition.xz + mod(aSeed.xy * side - cameraPosition.xz, side) - side * 0.5;
+        float a = aSeed.z * 6.283, d = distance(p, cameraPosition.xz), k = textureLod(uPlow, guv(p), 0.0).r, s = (0.7 + 0.8 * aSeed.w) * (1.0 - smoothstep(9.0, 16.5, d)) * step(k, 0.3);
+        vec3 q = position * s; q.xz = mat2(cos(a), sin(a), -sin(a), cos(a)) * q.xz; q.x += aTip * 0.012 * sin(uTime * 1.9 + p.x * 0.6 + p.y * 0.4);
+        vWorld = vec3(p.x + q.x, groundY(p) + q.y - 0.004, p.y + q.z);
+        vec3 c = textureLod(uMap, guv(p), 0.0).rgb; vCol = mix(c, vec3(0.30, 0.25, 0.10), 0.35 * aSeed.w * aSeed.w) * (0.55 + 0.85 * aTip) * (0.8 + 0.4 * aSeed.z);
+        gl_Position = s > 0.02 ? projectionMatrix * viewMatrix * vec4(vWorld, 1.0) : vec4(0.0, 0.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`${LIGHT}${FOG}
+      varying vec3 vWorld, vCol;
+      void main() { if (uDepthPass > 0.5) discard; gl_FragColor = vec4(film(fog(shade(vCol, normalize(vec3(0.15, 1.0, 0.1)), vWorld, 1.0), vWorld)), 1.0);
         #include <colorspace_fragment>
       }`,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  const group = new THREE.Group();
-  group.add(mesh);
-  return group;
+  }));
+  mesh.frustumCulled = false; mesh.name = 'grass';
+  return mesh;
 }

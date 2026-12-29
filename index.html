@@ -26,20 +26,24 @@
   #bar { height: 100%; background: #333; transform-origin: 0 50%; transform: scaleX(0); transition: transform .3s; }
   #status { min-height: 1.4em; text-align: center; opacity: .7; max-width: 320px; }
   #loading.error #status { opacity: 1; }
-  .hud { position: fixed; padding: 6px 10px; background: rgb(255 255 255 / .6); border-radius: 4px; pointer-events: none; }
-  #place { top: 12px; left: 50%; transform: translateX(-50%); font-size: 15px; }
+  .hud { position: fixed; padding: 6px 10px; background: rgb(255 255 255 / .68); border-radius: 4px; pointer-events: none; }
+  #place { top: 52px; left: 50%; transform: translateX(-50%); font-size: 15px; }
   #place:empty { display: none; }
   #hint { left: 12px; bottom: 44px; opacity: .8; }
   #about { left: 12px; top: 12px; font-size: 12px; }
+  #season { top: 12px; right: 12px; padding: 4px; display: flex; gap: 4px; pointer-events: auto; }
+  #season button { font: inherit; padding: 5px 12px; border: 0; border-radius: 3px; background: transparent; color: inherit; cursor: pointer; }
+  #season button:hover { background: rgb(255 255 255 / .55); } #season button[aria-pressed=true] { background: #223; color: #fff; } #season button:focus-visible { outline: 2px solid #1d4f91; }
+  #season button[hidden] { display: none; }
   #credit { right: 0; bottom: 0; border-radius: 4px 0 0 0; font-size: 11px; pointer-events: auto; }
   #credit a { color: inherit; }
-  @media (max-width: 1100px) { #place { top: 48px; } }
 </style>
 </head>
 <body>
 <canvas id="view" tabindex="0"></canvas>
 <div id="place" class="hud"></div>
-<div id="hint" class="hud">Click, then move the mouse to look (or drag) · WASD to walk · Shift to run · Space to jump · <b>F to fly</b> (Space up, C down, scroll for speed)</div>
+<div id="hint" class="hud">Click, then move the mouse to look (or drag) · WASD to walk · Shift to run · Space to jump · <b>F to fly</b> (Space up, C down, scroll for speed) · <b>1</b> fall · <b>2</b> winter · <b>N</b> snowfall</div>
+<div id="season" class="hud"><button data-season="fall" aria-pressed="true">Fall</button><button data-season="winter" aria-pressed="false">Winter</button><button id="snowfall" hidden>Let it snow</button></div>
 <div id="about" class="hud">Unofficial student project · not affiliated with Middlebury College</div>
 <div id="credit" class="hud"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a><span id="credit-more"></span></div>
 <div id="loading"><h1>Middlebury Campus Walk</h1><p>Unofficial student project. Not affiliated with Middlebury College.</p><div class="track"><div id="bar"></div></div><div id="status">Loading</div></div>

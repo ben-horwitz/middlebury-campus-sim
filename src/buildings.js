@@ -298,43 +298,60 @@ function buildingMaterial() {
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */`${LIGHT}${FOG}
-      uniform vec3 uTrim, uBase, uGlass, uSkyMid;
+      uniform vec3 uTrim, uBase, uGlass;
       varying vec3 vWorld, vN, vCol; varying vec4 vFac, vStyle;
+      vec3 pane(vec3 n, vec3 v, float room) { // dark room behind, sky and trees reflected in front
+        vec3 r = reflect(-v, n); float f = 0.05 + 0.75 * pow(1.0 - max(dot(n, v), 0.0), 4.0);
+        vec3 out0 = mix(vec3(0.09, 0.09, 0.07) + uWinter * 0.10, skyColor(r) * 1.1, smoothstep(-0.02, 0.22, r.y + 0.10 * (vnoise(vWorld.xz * 0.7 + r.xz * 9.0) - 0.5)));
+        return uGlass * (0.16 + 0.3 * room) + out0 * (f + 0.10);
+      }
       void main() {
-        vec3 n = normalize(vN), col = vCol;
-        float u = vFac.x, v = vFac.y, top = vFac.z, kind = vFac.w;
+        if (uDepthPass > 0.5) { gl_FragColor = vec4(1.0); return; }
+        vec3 n = normalize(vN), v = normalize(cameraPosition - vWorld), col = vCol; if (!gl_FrontFacing && dot(n, v) < 0.0) n = -n;
+        float u = vFac.x, h = vFac.y, top = vFac.z, kind = vFac.w, ao = 1.0, glassy = 0.0; vec3 glass = vec3(0.0);
+        vec2 wall = vec2(abs(n.x) > abs(n.z) ? vWorld.z : vWorld.x, vWorld.y);
         if (kind > 0.5) {
-          float fw = max(fwidth(u), fwidth(v)) + 1e-4;
-          float detail = 1.0 - smoothstep(0.12, 0.5, fw);                 // fade fine lines out with distance
-          col = mix(col, uBase, 1.0 - smoothstep(0.55 - fw, 0.55 + fw, v)); // base course
+          float fw = max(fwidth(u), fwidth(h)) + 1e-4, detail = 1.0 - smoothstep(0.12, 0.5, fw);
+          col *= 0.86 + 0.26 * fbm(wall * vec2(0.55, 0.3)) - 0.10 * smoothstep(0.55, 0.8, vnoise(vec2(wall.x * 1.7, wall.y * 0.16)));   // weather and rain streaks
+          ao = mix(0.62, 1.0, smoothstep(-0.2, 2.6, h)) * mix(0.72, 1.0, smoothstep(0.0, 0.7, abs(top - h)));                          // darker at the foot and under the eave
           if (kind < 0.9) { // glass wall: panes between thin mullions
-            vec2 e = min(vec2(fract(u / 1.5), fract(v / 1.8)), 1.0 - vec2(fract(u / 1.5), fract(v / 1.8))) * vec2(1.5, 1.8);
-            vec3 g = mix(uGlass, uSkyMid, 0.12 + 0.4 * pow(1.0 - abs(dot(n, normalize(cameraPosition - vWorld))), 2.0));
-            col = mix(g, vCol, mix(0.12, 1.0 - smoothstep(0.05, 0.05 + fw, min(e.x, e.y)), detail));
+            vec2 e = min(vec2(fract(u / 1.5), fract(h / 1.8)), 1.0 - vec2(fract(u / 1.5), fract(h / 1.8))) * vec2(1.5, 1.8);
+            glassy = mix(0.9, smoothstep(0.05, 0.05 + fw, min(e.x, e.y)), detail); glass = pane(n, v, vnoise(vec2(floor(u / 1.5), floor(h / 1.8)) * 3.7));
           } else if (kind < 1.5) {
-            col = mix(col, uTrim, smoothstep(top - 0.5 - fw, top - 0.5 + fw, v) * (1.0 - smoothstep(top + 0.02, top + 0.02 + fw, v))); // cornice band
-            if (kind > 1.25) { // coursed stone: staggered blocks of slightly different grey, thin joints
-              float row = floor(v / 0.42), off = fract(sin(row * 12.9) * 43.7), bu = u / 0.85 + off, id = floor(bu);
-              float h = fract(sin(dot(vec2(id, row), vec2(127.1, 311.7))) * 43758.5);
-              vec2 e = min(vec2(fract(bu), fract(v / 0.42)), 1.0 - vec2(fract(bu), fract(v / 0.42))) * vec2(0.85, 0.42);
-              col *= 1.0 + detail * ((h - 0.5) * 0.2 - 0.12 * (1.0 - smoothstep(0.012, 0.012 + fw, min(e.x, e.y))));
-            } else if (kind > 1.1) col *= 1.0 - 0.14 * detail * (1.0 - smoothstep(0.02, 0.02 + fw, fract(v / 0.2) * 0.2)); // clapboard shadow lines
-            float fh = vStyle.x, ww = vStyle.y, bay = vStyle.z, span = vStyle.w;
-            float fl = floor(v / fh), fy = v - fl * fh;
-            col *= 1.0 - 0.08 * detail * step(0.5, fl) * (1.0 - smoothstep(0.05, 0.05 + fw, abs(fy - 0.06))); // floor lines
-            float wh = fh * 0.52, cx = (fract(u / bay) - 0.5) * bay;
-            vec2 q = abs(vec2(cx, fy - fh * 0.3 - wh * 0.5)) - vec2(ww, wh) * 0.5;
-            float d = max(q.x, q.y), on = step(0.0, u) * step(u, span) * step(0.6, v) * step(v, top - 0.9);
-            float glass = (1.0 - smoothstep(-fw, fw, d)) * on, frame = (1.0 - smoothstep(-fw, fw, d - 0.1)) * on - glass;
-            float bars = (1.0 - smoothstep(0.03, 0.03 + fw, min(abs(q.x + ww * 0.5), abs(fy - fh * 0.3 - wh * 0.5)))) * glass; // sash bars
-            glass -= bars; frame += bars;
-            vec3 g = mix(uGlass, uSkyMid, 0.3 * pow(1.0 - abs(dot(n, normalize(cameraPosition - vWorld))), 2.0));
-            vec3 near = mix(mix(col, uTrim, frame), g, glass);
-            vec3 far = mix(col, uGlass, on * ww * wh / (bay * fh) * 0.8);  // the average a distant facade reads as
-            col = mix(far, near, detail);
+            col = mix(col, uBase * 0.8, (1.0 - smoothstep(0.55 - fw, 0.55 + fw, h)) * 0.8);
+            col = mix(col, uTrim * 0.9, smoothstep(top - 0.5 - fw, top - 0.5 + fw, h) * (1.0 - smoothstep(top + 0.02, top + 0.02 + fw, h)));
+            if (kind > 1.25) { // laid stone: courses of uneven height, blocks of uneven length and shade, recessed joints
+              float row0 = floor(h / 0.38 + 0.25 * vnoise(vec2(floor(u / 6.0), 3.0))), row = row0, len = 0.55 + 0.6 * vnoise(vec2(row * 7.3, 5.0)), bu = u / len + vnoise(vec2(row * 3.1, 40.0)) * 9.0, id = floor(bu), f = fract(h / 0.38 + 0.25 * vnoise(vec2(floor(u / 6.0), 3.0)));
+              float t = vnoise(vec2(id * 5.3, row * 3.7)), e = min(min(fract(bu), 1.0 - fract(bu)) * len, min(f, 1.0 - f) * 0.38);
+              vec3 tint = mix(vec3(0.80, 0.78, 0.76), vec3(1.14, 1.10, 1.02), t); tint = mix(tint, vec3(1.02, 0.90, 0.74), 0.55 * smoothstep(0.66, 0.8, vnoise(vec2(id * 2.9 + 11.0, row * 6.1))));
+              col *= mix(vec3(1.0), tint * (0.93 + 0.18 * (vnoise(wall * 26.0) * 0.6 + vnoise(wall * 61.0) * 0.4)) * mix(0.60, 1.0, smoothstep(0.004, 0.018 + fw, e)), detail);
+            } else if (kind > 1.1) { float b = fract(h / 0.14); col *= 1.0 - detail * (0.42 * (1.0 - smoothstep(0.05, 0.05 + fw * 7.0, b)) + 0.06 * (1.0 - b)); }
+            else col *= 1.0 - 0.18 * detail * (1.0 - smoothstep(0.006, 0.02 + fw, min(fract(h / 0.62) * 0.62, fract(u / 1.24 + 0.5 * floor(h / 0.62)) * 1.24)));   // dressed blocks
+            float fh = vStyle.x, ww = vStyle.y, bay = vStyle.z, span = vStyle.w, fl = floor(h / fh), fy = h - fl * fh, wh = fh * 0.52, cx = (fract(u / bay) - 0.5) * bay;
+            vec2 at = vec2(cx, fy - fh * 0.3 - wh * 0.5), q = abs(at) - vec2(ww, wh) * 0.5; float d = max(q.x, q.y), on = step(0.0, u) * step(u, span) * step(0.6, h) * step(h, top - 0.9);
+            float open = (1.0 - smoothstep(-fw, fw, d)) * on, frame = (1.0 - smoothstep(-fw, fw, d - 0.11)) * on - open, sill = on * step(abs(at.x), ww * 0.5 + 0.16) * (1.0 - smoothstep(0.05, 0.05 + fw, abs(at.y + wh * 0.5 + 0.10)));
+            float bars = 1.0 - smoothstep(0.018, 0.018 + fw, min(min(abs(at.x), abs(at.y)), min(abs(abs(at.x) - ww * 0.27), abs(abs(at.y) - wh * 0.25) + 0.006)));
+            float sash = max(bars, 1.0 - smoothstep(0.05, 0.05 + fw, -d)) * open, shadow = smoothstep(-0.30, -0.02, at.y - wh * 0.5) * 0.65 + 0.35 * smoothstep(ww * 0.5 - 0.14, ww * 0.5, at.x * sign(n.x + n.z + 0.01));
+            col *= 1.0 - 0.30 * detail * on * (1.0 - open) * smoothstep(0.30, 0.05, d) * step(at.y, -wh * 0.5);                             // the sill's shadow
+            float id = vnoise(vec2(floor(u / bay) * 3.3, fl * 5.9) + floor(vWorld.y - h)), blind = step(at.y, wh * (0.5 - 0.62 * smoothstep(0.55, 0.9, id))) ;
+            col = mix(col, uTrim * 0.92, max(frame, sill) * detail); col = mix(col, uTrim * (1.0 - 0.45 * shadow), sash * detail);
+            glass = mix(uTrim * 0.30, pane(n, v, id), mix(1.0, blind, 0.8)) * (1.0 - 0.55 * shadow); glassy = mix(on * ww * wh / (bay * fh) * 0.86, open * (1.0 - sash), detail);
+            if (uWinter > 0.5) col = mix(col, SNOW, detail * on * step(abs(at.x), ww * 0.5 + 0.14) * (1.0 - smoothstep(0.05, 0.05 + fw, abs(at.y + wh * 0.5 - 0.02 + 0.05 * vnoise(vec2(u * 3.0, fl))))));  // snow on the sills
+          }
+          if (uWinter > 0.5) col = mix(col, SNOW, (1.0 - smoothstep(0.0, 0.10, h - uSnow * (0.75 + 0.8 * fbm(vec2(u * 0.7, 2.0)))) ) * 0.95); // drifted against the foot
+        } else { // roofs: slate courses on the slopes, membrane or gravel on the flats
+          float slope = 1.0 - n.y, fw = fwidth(vWorld.y) + fwidth(wall.x), detail = 1.0 - smoothstep(0.05, 0.3, fw), row = floor(vWorld.y / 0.14), run = wall.x / 0.3 + 0.5 * mod(row, 2.0);
+          float slate = smoothstep(0.06, 0.2, slope);
+          col *= 0.84 + 0.30 * fbm(vWorld.xz * 0.45 + vWorld.y);
+          col *= mix(1.0, (0.82 + 0.36 * vnoise(vec2(floor(run) * 3.1, row * 7.7))) * (1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.3, fract(vWorld.y / 0.14)))), slate * detail);
+          if (uWinter > 0.5) { // lies deep on flats, slides off steep slate and metal in patches, stays along the eaves
+            float hold = uSnow * 2.6 + 0.62 - slope * 2.35 + 0.75 * (fbm(vec2(wall.x * 0.42, vWorld.y * 0.5)) - 0.5); float s = smoothstep(0.18, 0.42, hold) * step(0.25, n.y);
+            col = mix(col, SNOW * (0.95 + 0.06 * fbm(vWorld.xz * 0.8)), s); n = normalize(n + s * 0.22 * vec3(vnoise(vWorld.xz * 0.7) - 0.5, 0.0, vnoise(vWorld.xz * 0.7 + 40.0) - 0.5));
           }
         }
-        gl_FragColor = vec4(fog(twoTone(col, n, 1.0), vWorld), 1.0);
+        vec3 c = mix(shade(col, n, vWorld, ao), glass * mix(0.75, 1.0, ao), glassy);
+        if (glassy > 0.0) c += glassy * uSun * sunlight(vWorld, n) * pow(max(dot(reflect(-v, n), uSunDir), 0.0), 220.0) * 2.0;
+        gl_FragColor = vec4(film(fog(c, vWorld)), 1.0);
         #include <colorspace_fragment>
       }`,
   });

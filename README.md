@@ -15,7 +15,10 @@ python3 tools/serve.py 5390     # then open http://127.0.0.1:5390/
 
 Click and move the mouse to look (or drag), WASD or arrows to walk, Shift to run, Space to jump. Press F to fly: Space goes up, C
 goes down, the mouse wheel sets the speed, and F again lands. Look at a building
-to see its name. Any static file host works for publishing. On GitHub: Settings > Pages >
+to see its name.
+
+Two seasons: the Fall and Winter buttons, or keys 1 and 2, or `?season=winter` in the address. In winter, N (or the
+button) cycles light snow, heavy snow and clear. Any static file host works for publishing. On GitHub: Settings > Pages >
 Deploy from a branch > `main`, `/ (root)`.
 
 ## Rebuild the map
@@ -24,6 +27,9 @@ Deploy from a branch > `main`, `/ (root)`.
 python3 tools/fetch_campus.py --name middlebury --center 44.009,-73.177 --radius 800
 pip install numpy scipy pillow laspy lazrs
 python3 tools/bake_lidar.py --name middlebury
+python3 tools/bake_ortho.py --name middlebury
+python3 tools/bake_trees.py --name middlebury
+python3 tools/bake_horizon.py --name middlebury
 ```
 
 The first command makes the map with estimated building heights. The second replaces the estimates with measurements
@@ -37,6 +43,18 @@ Changes from the toolkit's version of this script:
   toolkit's original source.
 
 Building names are as mapped in OpenStreetMap, so Mead Chapel appears as "Middlebury Chapel".
+
+## Trees, snow and the panther
+
+- **Trees** (`src/trees.js`): 14 species groups, each grown from its own crown shape. Species come from Middlebury
+  College's campus tree map where a tree is on it (`tools/bake_trees.py`); the rest are inferred. Position and height
+  come from the laser scan. Each tree's fall colour is picked from its species' usual range, not matched tree by tree.
+- **Snow** (`src/snow.js`): open ground carries drifted snow, plowed walks and roads a thin crust with banks along the
+  edges. Paws press tracks that stay until new snow fills them, deep snow slows you, and while it snows the depth grows
+  (much faster than real life) until the plows come round.
+- **The panther** (`src/panther.js`): an original sculpt, made while looking at photographs of the bronze panther by the
+  stadium and of the parade costume. No logo is used or traced.
+- **Horizon** (`src/sky.js`): the real terrain out to 60 km, Green Mountains to the east and Adirondacks to the west.
 
 ## Materials
 
@@ -56,4 +74,6 @@ included in this project.
   https://www.openstreetmap.org/copyright. `data/middlebury.json` is a derived database and is also under the ODbL.
 - **Elevation, roofs and trees**: 3DEP lidar courtesy of the U.S. Geological Survey, project VT_Statewide_2_A23
   (https://registry.opendata.aws/usgs-lidar/).
+- **Tree species**: Middlebury College campus tree map (https://sites.middlebury.edu/middland/campus-tree-map/).
+- **Distant terrain**: Terrain Tiles on AWS (https://registry.opendata.aws/terrain-tiles/).
 - **three.js** 0.170.0: MIT, vendored in `vendor/three/`.
