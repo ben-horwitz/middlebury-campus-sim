@@ -2,6 +2,8 @@
 //
 // - WASD / arrows to walk (relative to where the camera looks), Shift to sprint, Space to jump. Click the canvas for
 //   pointer lock, then the mouse turns the camera; dragging works too.
+// - F toggles flying: WASD moves where the camera looks (up and down too), Space rises, C sinks, Shift is fast, and the
+//   mouse wheel sets the speed. Flying passes over and through buildings; landing inside one steps you out of it.
 // - Collision is 2D against building footprints (cheap, exact enough), plus terrain height from heightAt(), so the
 //   player walks on the same surface the GPU draws.
 // - The step phase advances by distance walked, not by time, so the feet never slide whatever the speed.
@@ -14,10 +16,11 @@ import { palette, solidMaterial, paint } from './look.js';
 import { inside, closest } from './geom.js';
 
 const R = 0.35, WALK = 4.2, SPRINT = 9, STRIDE = 1.5, DIST = 4.5, EYE = 1.55;
+const FLY = 28, FLY_MIN = 6, FLY_MAX = 120, CEILING = 450; // metres per second, metres above the ground
 
 export function createPlayer({ camera, dom, heightAt, buildings }) {
   const pos = new THREE.Vector3(0, heightAt(0, 0), 0);
-  const st = { yaw: 0, camYaw: 0, camPitch: -0.18, vy: 0, ground: true, phase: 0, camDist: DIST, sprint: false };
+  const st = { yaw: 0, camYaw: 0, camPitch: -0.18, vy: 0, ground: true, phase: 0, camDist: DIST, sprint: false, fly: false, flySpeed: FLY };
   const keys = new Set();
 
   // character: body + head + a pack on the back (shows facing) merged into one mesh; two feet animate with the phase
@@ -33,9 +36,14 @@ export function createPlayer({ camera, dom, heightAt, buildings }) {
   rig.add(body, ...feet);
 
   // ---- input
-  addEventListener('keydown', e => { if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys.add(e.code); if (e.code === 'Space' && st.ground) { st.vy = 5; st.ground = false; } });
+  addEventListener('keydown', e => { if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys.add(e.code); if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) setFly(!st.fly); if (e.code === 'Space' && st.ground && !st.fly) { st.vy = 5; st.ground = false; } });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
+  function setFly(on) {
+    st.fly = on; st.vy = 0; st.ground = false;
+    if (on) pos.y = Math.max(pos.y, heightAt(pos.x, pos.z) + 25); // lift off high enough to see over the trees
+  }
+  dom.addEventListener('wheel', e => { if (st.fly) { e.preventDefault(); st.flySpeed = Math.min(FLY_MAX, Math.max(FLY_MIN, st.flySpeed * Math.exp(-e.deltaY * 0.001))); } }, { passive: false });
   // some embedded views refuse pointer lock (as an exception or a rejected promise): dragging still turns the camera
   dom.addEventListener('click', () => { try { dom.requestPointerLock?.()?.catch?.(() => {}); } catch { /* drag instead */ } });
   let drag = false;
@@ -67,6 +75,22 @@ export function createPlayer({ camera, dom, heightAt, buildings }) {
   const solid = (x, y, z) => y < heightAt(x, z) + 0.25 || [...buildings.grid.at(x, z)].some(b => y < b.top + 0.7 && y > b.base - 3 && inside(b.rings, x, z));
 
   const fwd = new THREE.Vector3(), right = new THREE.Vector3(), move = new THREE.Vector3();
+  function flyStep(dt) {
+    const cp = Math.cos(st.camPitch), dir = new THREE.Vector3(-Math.sin(st.camYaw) * cp, Math.sin(st.camPitch), -Math.cos(st.camYaw) * cp);
+    const ahead = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+    const side = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    move.copy(dir).multiplyScalar(ahead).addScaledVector(right, side);
+    move.y += (keys.has('Space') || keys.has('KeyE') ? 1 : 0) - (keys.has('KeyC') || keys.has('KeyQ') ? 1 : 0);
+    if (move.lengthSq() > 0) pos.addScaledVector(move.normalize(), st.flySpeed * (st.sprint ? 2.5 : 1) * dt);
+    pos.x = Math.min(1500, Math.max(-1500, pos.x)); pos.z = Math.min(1500, Math.max(-1500, pos.z));
+    const g = heightAt(pos.x, pos.z);
+    pos.y = Math.min(g + CEILING, Math.max(g + 0.5, pos.y));
+    rig.visible = false; // first person: nothing between you and the campus
+    camera.position.set(pos.x, pos.y + EYE, pos.z);
+    camera.lookAt(camera.position.x + dir.x, camera.position.y + dir.y, camera.position.z + dir.z);
+    if (Math.abs(camera.fov - 65) > 0.05) { camera.fov += (65 - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
+  }
+
   function update(dt) {
     dt = Math.min(dt, 0.05);
     fwd.set(-Math.sin(st.camYaw), 0, -Math.cos(st.camYaw)); right.set(-fwd.z, 0, fwd.x);
@@ -76,6 +100,7 @@ export function createPlayer({ camera, dom, heightAt, buildings }) {
     if (keys.has('KeyD') || keys.has('ArrowRight')) move.add(right);
     if (keys.has('KeyA') || keys.has('ArrowLeft')) move.sub(right);
     st.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    if (st.fly) return flyStep(dt);
     const x0 = pos.x, z0 = pos.z;
     if (move.lengthSq() > 0) {
       move.normalize().multiplyScalar((st.sprint ? SPRINT : WALK) * dt);
@@ -113,7 +138,7 @@ export function createPlayer({ camera, dom, heightAt, buildings }) {
   }
 
   return {
-    rig, pos, state: st, update,
+    rig, pos, state: st, update, setFly,
     go(x, z) { pos.set(x, heightAt(x, z), z); st.vy = 0; },
     look(yaw, pitch = st.camPitch) { st.camYaw = yaw; st.camPitch = pitch; },
   };

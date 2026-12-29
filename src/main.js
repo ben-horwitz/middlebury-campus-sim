@@ -87,11 +87,21 @@ async function main() {
     }
     return '';
   };
+  // from the air: the building nearest the point on the ground (or roof) the middle of the screen looks at
+  const below = () => {
+    const d = camera.getWorldDirection(new THREE.Vector3()), p = camera.position;
+    for (let t = 2; t < 700; t += 2) {
+      const x = p.x + d.x * t, y = p.y + d.y * t, z = p.z + d.z * t, b = buildings.grid.at(x, z).find(b => y < b.top && inside(b.rings, x, z));
+      if (b) return b.name || '';
+      if (y < heightAt(x, z)) return '';
+    }
+    return '';
+  };
   let placeAt = 0;
   const place = t => {
     if (t - placeAt < 250) return; placeAt = t;
     const p = player.pos;
-    $('place').textContent = ahead(p) || named.find(a => inside(a.rings, p.x, p.z))?.name || '';
+    $('place').textContent = (player.state.fly ? below() : ahead(p)) || named.find(a => inside(a.rings, p.x, p.z))?.name || '';
   };
 
   const resize = () => {

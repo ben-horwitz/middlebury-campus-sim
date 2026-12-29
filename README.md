@@ -13,7 +13,8 @@ It is a static site: no backend, no build step, no chat, and no outside requests
 python3 tools/serve.py 5390     # then open http://127.0.0.1:5390/
 ```
 
-Click and move the mouse to look (or drag), WASD or arrows to walk, Shift to run, Space to jump. Look at a building
+Click and move the mouse to look (or drag), WASD or arrows to walk, Shift to run, Space to jump. Press F to fly: Space goes up, C
+goes down, the mouse wheel sets the speed, and F again lands. Look at a building
 to see its name. Any static file host works for publishing. On GitHub: Settings > Pages >
 Deploy from a branch > `main`, `/ (root)`.
 
