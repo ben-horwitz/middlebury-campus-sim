@@ -17,7 +17,7 @@ import { toPts, inside, area } from './geom.js';
 
 const DEFAULT = 'middlebury';
 // where the walk starts, by campus: local metres and yaw (0 = north, PI / 2 = west). Others start at the origin.
-const SPAWN = { middlebury: { x: 0, z: -12, yaw: Math.PI / 2 } }; // the main quad, looking up the hill to the chapel
+const SPAWN = { middlebury: { x: -32, z: -60, yaw: 1.926, pitch: 0.06 } }; // the main quad, looking up the hill to the chapel through a gap in the trees
 
 const $ = id => document.getElementById(id);
 const bar = (p, text) => { $('bar').style.transform = `scaleX(${p})`; if (text) $('status').textContent = text; };
@@ -70,7 +70,7 @@ async function main() {
   scene.add(player.rig);
   // spawn at the campus's start point (else the origin), or the nearest point to it outside every building (spiral search)
   const start = SPAWN[name] || { x: 0, z: 0, yaw: 0 };
-  player.look(start.yaw);
+  player.look(start.yaw, start.pitch);
   for (let k = 0, a = 0; k < 400; k++, a += 0.7) {
     const r = k * 0.8, x = start.x + Math.cos(a) * r, z = start.z + Math.sin(a) * r;
     if (!buildings.grid.at(x, z).some(b => inside(b.rings, x, z))) { player.go(x, z); break; }

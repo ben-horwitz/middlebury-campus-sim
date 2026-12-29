@@ -14,13 +14,20 @@ python3 tools/serve.py 5390     # then open http://127.0.0.1:5390/
 ```
 
 Click and move the mouse to look (or drag), WASD or arrows to walk, Shift to run, Space to jump. Look at a building
-to see its name. Any static file host works for publishing; upload the folder as it is.
+to see its name. Any static file host works for publishing. On GitHub: Settings > Pages >
+Deploy from a branch > `main`, `/ (root)`.
 
 ## Rebuild the map
 
 ```sh
 python3 tools/fetch_campus.py --name middlebury --center 44.009,-73.177 --radius 800
+pip install numpy scipy pillow laspy lazrs
+python3 tools/bake_lidar.py --name middlebury
 ```
+
+The first command makes the map with estimated building heights. The second replaces the estimates with measurements
+from the USGS 2023 laser scan of Vermont: ground, building heights and roof shapes, towers, and one tree per real
+treetop. Buildings finished after the scan (New Battell Hall, for example) keep their estimated height.
 
 Changes from the toolkit's version of this script:
 
@@ -36,6 +43,6 @@ Building names are as mapped in OpenStreetMap, so Mead Chapel appears as "Middle
   (https://stanfordsimulator.com/toolkit); its own readme is [docs/TOOLKIT.md](docs/TOOLKIT.md).
 - **Map data**: © OpenStreetMap contributors, Open Database License (ODbL),
   https://www.openstreetmap.org/copyright. `data/middlebury.json` is a derived database and is also under the ODbL.
-- **Elevation**: 3DEP data courtesy of the U.S. Geological Survey, via Terrain Tiles on AWS
-  (https://registry.opendata.aws/terrain-tiles/).
+- **Elevation, roofs and trees**: 3DEP lidar courtesy of the U.S. Geological Survey, project VT_Statewide_2_A23
+  (https://registry.opendata.aws/usgs-lidar/).
 - **three.js** 0.170.0: MIT, vendored in `vendor/three/`.

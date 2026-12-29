@@ -49,6 +49,10 @@ export function buildTrees(data, heightAt, buildings, ground) {
   const free = (x, z) => !ground.blocked(x, z) && ![[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].some(([a, b]) => inBuilding(x + a, z + b));
   for (let i = 0; i < data.trees.length; i += 2) if (!inBuilding(data.trees[i], data.trees[i + 1])) pts.push([data.trees[i], data.trees[i + 1], r() < 0.15 ? 1 : 0]);
 
+  // measured trees (tools/bake_lidar.py): [x, z, height, evergreen] each; they replace the scatter below
+  const seen = data.lidar?.trees;
+  if (seen) for (let i = 0; i < seen.length; i += 4) pts.push([seen[i], seen[i + 1], seen[i + 3], seen[i + 2]]);
+
   // clustered scatter: jittered grid, kept where a low-frequency noise field is high (groves) and the ground is free
   const ph = [r() * 6.3, r() * 6.3, r() * 6.3];
   const grove = (x, z) => (Math.sin(x / 37 + ph[0]) + Math.sin(z / 29 + ph[1]) + Math.sin((x + z) / 53 + ph[2])) / 3;
@@ -61,7 +65,7 @@ export function buildTrees(data, heightAt, buildings, ground) {
       pts.push([px, pz, r() < conifers ? 1 : 0]);
     }
   };
-  for (const a of data.areas) {
+  if (!seen) for (const a of data.areas) {
     if (a.k === 'wood') scatter(a.rings.map(toPts), 6, -0.35, 0.35);
     else if (a.k === 'park' || (a.k === 'grass' && data.trees.length === 0)) scatter(a.rings.map(toPts), 13, 0.25, 0.1);
   }
@@ -79,10 +83,10 @@ export function buildTrees(data, heightAt, buildings, ground) {
   for (const lists of cells.values()) lists.forEach((list, kind) => {
     if (!list.length) return;
     const mesh = new THREE.InstancedMesh(protos[kind], material, list.length);
-    list.forEach(([x, z], i) => {
-      const s = 0.75 + r() * 0.55;
+    list.forEach(([x, z, , h], i) => {
+      const s = h ? Math.min(6, Math.max(1.6, 0.9 + 0.2 * h)) / 2.7 : 0.75 + r() * 0.55, sy = h ? h / (kind ? 7.9 : 6.5) : s * (0.9 + r() * 0.25);
       q.setFromAxisAngle(up, r() * Math.PI * 2);
-      m4.compose(new THREE.Vector3(x, heightAt(x, z) - 0.15, z), q, new THREE.Vector3(s, s * (0.9 + r() * 0.25), s));
+      m4.compose(new THREE.Vector3(x, heightAt(x, z) - 0.15, z), q, new THREE.Vector3(s, sy, s));
       mesh.setMatrixAt(i, m4);
       col.copy(kind ? conifer : crowns[Math.floor(r() * crowns.length)]).offsetHSL((r() - 0.5) * 0.04, (r() - 0.5) * 0.08, (r() - 0.5) * 0.06);
       mesh.setColorAt(i, col);

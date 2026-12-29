@@ -115,6 +115,75 @@ function pitchedRoof(B, box, shape, eave, rise, wallCol, roofCol, base) {
   }
 }
 
+// The measured roof (b.grid, tools/bake_lidar.py): 1 m cells of real roof height, clipped to the footprint. Steep steps
+// (a tower's side, a dormer's cheek) take the wall colour. Walls follow the roof's own edge.
+function gridRoof(B, rings, g, foot, base, wallCol, roofCol, style) {
+  const nz = g.v.length / g.nx;
+  const at = (x, z) => {
+    const fx = Math.min(Math.max(x - g.x0, 0), g.nx - 1.001), fz = Math.min(Math.max(z - g.z0, 0), nz - 1.001);
+    const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * g.nx + i, V = g.v;
+    return Math.max(base + 1.5, g.y0 + ((V[k] * (1 - u) + V[k + 1] * u) * (1 - v) + (V[k + g.nx] * (1 - u) + V[k + g.nx + 1] * u) * v) / 10);
+  };
+  const clip = (poly, axis, lim, sign) => { // keep the side where sign * (p[axis] - lim) >= 0
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length], a = sign * (p[axis] - lim), b = sign * (q[axis] - lim);
+      if (a >= 0) out.push(p);
+      if ((a > 0 && b < 0) || (a < 0 && b > 0)) { const t = a / (a - b); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+    }
+    return out;
+  };
+  const V = THREE.Vector2, contour = rings[0].map(p => new V(...p)), holes = rings.slice(1).map(r => r.map(p => new V(...p))), all = [contour, ...holes].flat();
+  const flat = p => [p[0], at(p[0], p[1]), p[1]];
+  for (const f of THREE.ShapeUtils.triangulateShape(contour, holes)) {
+    const t = f.map(i => [all[i].x, all[i].y]), xs = t.map(p => p[0]), zs = t.map(p => p[1]);
+    for (let i = Math.floor(Math.min(...xs)); i < Math.max(...xs); i++) {
+      const strip = clip(clip(t, 0, i, 1), 0, i + 1, -1);
+      if (strip.length < 3) continue;
+      for (let j = Math.floor(Math.min(...zs)); j < Math.max(...zs); j++) {
+        const c = clip(clip(strip, 1, j, 1), 1, j + 1, -1);
+        for (let k = 1; k + 1 < c.length; k++) {
+          const p = [flat(c[0]), flat(c[k]), flat(c[k + 1])];
+          const e1 = p[1].map((v, m) => v - p[0][m]), e2 = p[2].map((v, m) => v - p[0][m]);
+          let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+          const L = Math.hypot(...n); if (L < 1e-6) continue;
+          n = n.map(v => v / L * (n[1] < 0 ? -1 : 1));
+          B.tri(p.map(v => [v]), n, n[1] < 0.35 ? wallCol : roofCol);
+        }
+      }
+    }
+  }
+  for (const r of rings) for (let i = 0; i < r.length; i++) { // walls in ~1 m steps along the edge
+    const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L < 0.05) continue;
+    const bay = style[2], count = Math.max(0, Math.floor((L - 1) / bay)), o = (L - count * bay) / 2, st = [style[0], style[1], bay, count * bay], n = Math.ceil(L);
+    const tops = Array.from({ length: n + 1 }, (_, k) => at(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n));
+    const low = [...tops].sort((x, y) => x - y)[Math.floor(n * 0.2)] - base; // windows stop below the wall's usual eave
+    for (let k = 0; k < n; k++) {
+      const P = m => [a[0] + (b[0] - a[0]) * m / n, a[1] + (b[1] - a[1]) * m / n], p = P(k), q = P(k + 1), u = L * k / n - o, w = L * (k + 1) / n - o;
+      B.quad([[p[0], foot, p[1]], [u, foot - base]], [[q[0], foot, q[1]], [w, foot - base]], [[q[0], tops[k + 1], q[1]], [w, tops[k + 1] - base]], [[p[0], tops[k], p[1]], [u, tops[k] - base]],
+        outward(a, b), wallCol, [low, 1], st);
+    }
+  }
+}
+
+// Towers, cupolas and big chimneys (b.towers, tools/bake_lidar.py): stacked boxes, then a spire to the apex.
+function tower(B, [cx, cz, ux, uz, foot, tiers, apex], wallCol, trimCol, roofCol) {
+  const at = (s, t, y) => [cx + ux * s - uz * t, y, cz + uz * s + ux * t];
+  let y0 = foot;
+  tiers.forEach(([l, w, y1], i) => {
+    const c = [[-l, -w], [l, -w], [l, w], [-l, w]], last = i === tiers.length - 1, tip = last && apex - y1 > 1 ? apex : y1 + 0.01;
+    for (let k = 0; k < 4; k++) {
+      const a = c[k], b = c[(k + 1) % 4], s = (a[0] + b[0]) / 2, t = (a[1] + b[1]) / 2, L = Math.hypot(s, t) || 1;
+      const n = [(ux * s - uz * t) / L, 0, (uz * s + ux * t) / L];
+      B.quad([at(...a, y0)], [at(...b, y0)], [at(...b, y1)], [at(...a, y1)], n, wallCol);
+      const h = tip - y1, m = Math.hypot(h, L), sn = [n[0] * h / m, L / m, n[2] * h / m]; // the spire's face (a flat cap when tip = top)
+      B.tri([[at(...a, y1)], [at(...b, y1)], [at(0, 0, tip)]], sn, h > 1 ? roofCol : trimCol);
+    }
+    y0 = y1;
+  });
+}
+
 export function buildBuildings(data, heightAt, skip = new Set()) {
   const chunks = new Map(), grid = new Grid(16), records = [];
   let extruded = 0;
@@ -129,10 +198,11 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
       for (let k = 0; k < n; k++) g.push(heightAt(p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n));
     }
     g.sort((x, y) => x - y);
-    const base = g[g.length >> 1], foot = g[0] - 0.6, top = base + b.h;
+    const base = g[g.length >> 1], foot = g[0] - 0.6;
+    const top = b.top !== undefined ? Math.max(base + 2, b.top) : base + b.h, H = top - base; // measured, or estimated from tags
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const [x, z] of outer) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
-    const rec = { id: b.id, name: b.name, rings, base, top, h: b.h, box: [x0, z0, x1, z1] };
+    const rec = { id: b.id, name: b.name, rings, base, top, h: H, box: [x0, z0, x1, z1] };
     records.push(rec);
     grid.add(rec, x0, z0, x1, z1);
     if (skip.has(b.id)) continue;
@@ -143,15 +213,19 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     const B = chunks.get(key), j = hash(b.id);
     const wall = new THREE.Color().setHSL(hsl.h, hsl.s, hsl.l + (j - 0.5) * 2 * palette.wallJitter).toArray();
     // facade grammar: floor height from levels, window size and rhythm varied per building
-    const small = SMALL.has(b.kind), fh = b.lv ? Math.min(5, Math.max(2.8, (b.h - 1.5) / b.lv)) : small ? 2.9 : 3.6;
+    const small = SMALL.has(b.kind), fh = b.lv ? Math.min(5, Math.max(2.8, ((b.eave !== undefined ? Math.max(2, b.eave - base) : b.h - 1.5)) / b.lv)) : small ? 2.9 : 3.6;
     const ww = small ? 1.0 : 1.2 + hash(b.id + 'w') * 0.8, style = [fh, ww, ww + (small ? 1.8 : 1.1 + hash(b.id + 'b') * 1.4), 0];
 
-    const box = b.roof ? obb(outer) : null;
+    for (const t of b.towers || []) tower(B, t, wall, rgb(palette.trim), rgb(palette.roofPitched, 0.92 + j * 0.16));
+    if (b.grid) { gridRoof(B, rings, b.grid, foot, base, wall, rgb(palette.roofPitched, 0.92 + j * 0.16), style); continue; }
+    let box = b.roof ? obb(outer) : null;
     const pitched = box && rings.length === 1 && area(outer) / box[6] > 0.72;
     if (pitched) {
-      const rise = Math.min(box[5] / 2 * Math.tan(THREE.MathUtils.degToRad(small ? 35 : 28)), b.h * 0.45), eave = top - rise;
+      const rise = b.eave !== undefined ? top - Math.max(base + 1.5, Math.min(b.eave, top - 0.3))
+        : Math.min(box[5] / 2 * Math.tan(THREE.MathUtils.degToRad(small ? 35 : 28)), H * 0.45), eave = top - rise;
+      if (b.roof === 'gabled2') box = [box[0], box[1], -box[3], box[2], box[5], box[4], box[6]]; // ridge across the long axis
       for (const r of rings) walls(B, r, foot, eave, base, eave - base, wall, 1, style);
-      pitchedRoof(B, box, b.roof, eave, rise, wall, rgb(palette.roofPitched, 0.92 + j * 0.16), base);
+      pitchedRoof(B, box, b.roof === 'gabled2' ? 'gabled' : b.roof, eave, rise, wall, rgb(palette.roofPitched, 0.92 + j * 0.16), base);
     } else if (area(outer) > 80) { // flat roof with a 0.7 m parapet
       const par = top + 0.7, trim = rgb(palette.trim), ins = rings.map(r => inset(r, 0.3));
       for (const r of rings) walls(B, r, foot, par, base, par - base, wall, 1, style);
