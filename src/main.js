@@ -43,6 +43,8 @@ async function main() {
   const name = new URLSearchParams(location.search).get('data') || DEFAULT;
   bar(0.02, `Loading ${name}`);
   const data = await load(name);
+  const style = await fetch(`data/${encodeURIComponent(name)}-style.json`).then(r => (r.ok ? r.json() : null)).catch(() => null); // optional
+  if (style) for (const b of data.buildings) { const { name: _, ...s } = style.buildings[b.id] || {}; b.style = s; if (s.towers) b.towers = s.towers; }
   const credits = data.credits || [];
   $('credit-more').textContent = credits.filter(c => !c.includes('OpenStreetMap')).map(c => ` · ${c}`).join(''); // the OSM credit is always in the HTML
   const slow = setTimeout(() => bar(0.6, 'Still building: big campuses take a while'), 12000);

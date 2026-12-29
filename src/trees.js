@@ -84,7 +84,7 @@ export function buildTrees(data, heightAt, buildings, ground) {
     if (!list.length) return;
     const mesh = new THREE.InstancedMesh(protos[kind], material, list.length);
     list.forEach(([x, z, , h], i) => {
-      const s = h ? Math.min(6, Math.max(1.6, 0.9 + 0.2 * h)) / 2.7 : 0.75 + r() * 0.55, sy = h ? h / (kind ? 7.9 : 6.5) : s * (0.9 + r() * 0.25);
+      const s = h ? (kind ? Math.min(4.5, 1 + 0.17 * h) / 2.2 : Math.min(8, 1.3 + 0.27 * h) / 2.7) : 0.75 + r() * 0.55, sy = h ? h / (kind ? 7.9 : 6.5) : s * (0.9 + r() * 0.25);
       q.setFromAxisAngle(up, r() * Math.PI * 2);
       m4.compose(new THREE.Vector3(x, heightAt(x, z) - 0.15, z), q, new THREE.Vector3(s, sy, s));
       mesh.setMatrixAt(i, m4);

@@ -12,16 +12,18 @@ import * as THREE from 'three';
 
 export const palette = {
   // buildings (extruded OSM footprints)
-  wall: '#ece6dc',        // walls; each building jitters its value a little around this
-  wallJitter: 0.05,
-  roof: '#c8cbcf',        // flat roofs
-  roofPitched: '#b7bac0', // hipped and gabled roofs
-  trim: '#f7f4ee',        // parapet / cornice band
-  base: '#d6cfc3',        // base course along the ground
-  glass: '#7d8a96',       // window glass
+  // Middlebury: gray limestone halls, white marble and white clapboard, slate roofs (single buildings: data/*-style.json)
+  wall: '#c6c1b5',        // larger buildings with no entry of their own; each jitters its value a little around this
+  houses: ['#f0eee8', '#f0eee8', '#e9e4d6', '#d9dcdc', '#e6dcbc', '#b9c0bd', '#8f4a3c'], // clapboard houses pick one
+  wallJitter: 0.03,
+  roof: '#8b8d90',        // flat roofs
+  roofPitched: '#5d6067', // hipped and gabled roofs
+  trim: '#f1eee6',        // parapet / cornice band
+  base: '#9d988d',        // base course along the ground
+  glass: '#3f4a55',       // window glass
   // ground paint
-  ground: '#b8c6a0', grass: '#a7c487', park: '#a0c083', wood: '#86a56f', pitch: '#9cc47e',
-  water: '#8fb7cc', path: '#e6e2da', road: '#c2c2c0', steps: '#dcd8cf', paving: '#d9d5cd',
+  ground: '#8fa35f', grass: '#86a052', park: '#839c52', wood: '#6f8350', pitch: '#7fa04e',
+  water: '#6f8f9c', path: '#cfcbc2', road: '#8d8e90', steps: '#c4c0b7', paving: '#a3a3a3',
   // trees: crowns pick one of these, then jitter hue and value per tree
   crowns: ['#8aac6c', '#7ca266', '#97b477'], conifer: '#6f9463', trunk: '#8c7d6b',
   // the player
@@ -32,7 +34,7 @@ export const palette = {
   sunTint: [1.0, 0.97, 0.92],             // lit = albedo * sunTint
   shadeMul: [0.62, 0.68, 0.80],           // shade = albedo * shadeMul (cool, borrowed from the sky)
   bounce: [0.08, 0.06, 0.04],             // warm light bounced off the ground onto walls
-  fog: [0.00022, 0.00008, 1 / 35, 0.9],   // distance density, height density, height falloff (1/m), max fog
+  fog: [0.00011, 0.00003, 1 / 35, 0.9],   // distance density, height density, height falloff (1/m), max fog
   fogDesat: 0.15,
 };
 

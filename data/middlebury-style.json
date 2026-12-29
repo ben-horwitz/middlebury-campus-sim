@@ -1,0 +1,326 @@
+{
+ "about": "Materials by OSM building id, judged by eye from photos on middlebury.edu and from OSM building:material tags. mat: stone, smooth or clapboard. Tower tiers: see tower() in src/buildings.js; the chapel spire above 41 m is estimated from photos (the laser scan missed it).",
+ "buildings": {
+  "w29123236": {
+   "wall": "#b9b4a8",
+   "roof": "#5f5a5a",
+   "mat": "stone",
+   "name": "Painter Hall"
+  },
+  "w29123193": {
+   "wall": "#b9b4a8",
+   "roof": "#5f5a5a",
+   "mat": "stone",
+   "name": "Starr Hall"
+  },
+  "w29123205": {
+   "wall": "#b9b4a8",
+   "roof": "#66605e",
+   "mat": "stone",
+   "tower": "#f1efe9",
+   "spire": "#4b5056",
+   "towers": [
+    [
+     85.3,
+     -8.1,
+     0.999,
+     0.053,
+     15.7,
+     [
+      [
+       2.7,
+       2.6,
+       21.8
+      ],
+      [
+       2.1,
+       2.1,
+       26.6
+      ],
+      [
+       1.4,
+       1.4,
+       28.2
+      ]
+     ],
+     30.2
+    ]
+   ],
+   "name": "Old Chapel"
+  },
+  "w29125488": {
+   "wall": "#ece9e1",
+   "roof": "#5a5d64",
+   "mat": "smooth",
+   "tower": "#f1efe9",
+   "spire": "#3f444c",
+   "towers": [
+    [
+     -143.7,
+     -13.2,
+     0.997,
+     -0.083,
+     23.7,
+     [
+      [
+       3.3,
+       3.3,
+       27.6
+      ],
+      [
+       2.6,
+       2.6,
+       35.5
+      ],
+      [
+       1.9,
+       1.9,
+       40.6
+      ],
+      [
+       1.3,
+       1.3,
+       41.4
+      ]
+     ],
+     52
+    ]
+   ],
+   "name": "Middlebury Chapel"
+  },
+  "w29123240": {
+   "wall": "#e0ddd4",
+   "roof": "#5a5d64",
+   "mat": "stone",
+   "name": "Voter Hall"
+  },
+  "w29123271": {
+   "wall": "#e0ddd4",
+   "roof": "#5a5d64",
+   "mat": "stone",
+   "name": "Warner Hall"
+  },
+  "w182803108": {
+   "wall": "#e0ddd4",
+   "roof": "#5a5d64",
+   "mat": "stone",
+   "name": "Axinn Center at Starr Library"
+  },
+  "w29123242": {
+   "wall": "#c9c4b8",
+   "roof": "#5a5d64",
+   "mat": "stone",
+   "name": "Munroe Hall"
+  },
+  "w29233116": {
+   "wall": "#c9c4b8",
+   "roof": "#5a5d64",
+   "mat": "stone",
+   "name": "Gifford Hall"
+  },
+  "w29232187": {
+   "wall": "#c9c4b8",
+   "roof": "#5a5d64",
+   "mat": "stone",
+   "name": "Forest Hall"
+  },
+  "w29128574": {
+   "wall": "#c9c4b8",
+   "roof": "#5a5d64",
+   "mat": "stone",
+   "name": "Proctor Hall"
+  },
+  "w29128234": {
+   "wall": "#c9c4b8",
+   "roof": "#5a5d64",
+   "mat": "stone",
+   "name": "Stewart Hall"
+  },
+  "w29233155": {
+   "wall": "#e6e3da",
+   "roof": "#5a5d64",
+   "mat": "smooth",
+   "name": "Hepburn Hall"
+  },
+  "w29127674": {
+   "wall": "#bdbab2",
+   "roof": "#5f7f74",
+   "mat": "stone",
+   "name": "McCullough Student Center"
+  },
+  "w29123159": {
+   "wall": "#c4beb2",
+   "roof": "#6b6e74",
+   "mat": "stone",
+   "name": "Davis Family Library"
+  },
+  "w29126517": {
+   "wall": "#bfbab0",
+   "roof": "#50555e",
+   "mat": "stone",
+   "name": "McCardell Bicentennial Hall"
+  },
+  "w372279551": {
+   "wall": "#d2cec4",
+   "roof": "#5a5d64",
+   "mat": "stone",
+   "name": "Saint Mary's Church"
+  },
+  "w29128202": {
+   "wall": "#96543f",
+   "roof": "#5a5d64",
+   "mat": "smooth",
+   "name": "Centeno House"
+  },
+  "w29244229": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard",
+   "name": "Center for Community Engagement"
+  },
+  "w29244262": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard",
+   "name": "Kappa Delta Rho"
+  },
+  "w144658533": {
+   "wall": "#b9b4a8",
+   "roof": "#5a5d64",
+   "mat": "stone",
+   "name": "Kevin P. Mahaney '84 Center for the Arts"
+  },
+  "w238358322": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard",
+   "name": "Meeker House"
+  },
+  "w238358323": {
+   "wall": "#b9b4a8",
+   "roof": "#5a5d64",
+   "mat": "stone",
+   "name": "Munford House"
+  },
+  "w372275315": {
+   "wall": "#96543f",
+   "roof": "#5a5d64",
+   "mat": "smooth",
+   "name": "Battell Block"
+  },
+  "w372279549": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w372279550": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard",
+   "name": "Congregational Church of Middlebury"
+  },
+  "w372920229": {
+   "wall": "#96543f",
+   "roof": "#5a5d64",
+   "mat": "smooth",
+   "name": "Emma Willard House"
+  },
+  "w377923958": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w377924171": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w377924172": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w377924174": {
+   "wall": "#96543f",
+   "roof": "#5a5d64",
+   "mat": "smooth"
+  },
+  "w377924176": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w377924178": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w377924468": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w377924469": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w377924471": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w377924472": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w377924475": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w377924476": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w377924572": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w377924573": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w377924575": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w732385337": {
+   "wall": "#b9b4a8",
+   "roof": "#5a5d64",
+   "mat": "stone",
+   "name": "Saint Stephen's Episcopal Church"
+  },
+  "w837409349": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard",
+   "name": "Grace Baptist Church"
+  },
+  "w852780347": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  },
+  "w1168574575": {
+   "wall": "#f1efe9",
+   "roof": "#5a5d64",
+   "mat": "clapboard"
+  }
+ }
+}

@@ -38,6 +38,11 @@ Changes from the toolkit's version of this script:
 
 Building names are as mapped in OpenStreetMap, so Mead Chapel appears as "Middlebury Chapel".
 
+## Materials
+
+Wall and roof materials for individual buildings are in `data/middlebury-style.json`, by OpenStreetMap id. They were
+judged by eye from photos on middlebury.edu and from OpenStreetMap tags. No photos are included in this project.
+
 ## Credits and licences
 
 - **Code**: MIT, see [LICENSE](LICENSE). Built on the campus toolkit from Stanford Simulator
