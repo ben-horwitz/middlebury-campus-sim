@@ -1,5 +1,5 @@
 {
- "about": "Materials by OSM building id, judged by eye from photos on middlebury.edu and from OSM building:material tags. mat: stone, smooth or clapboard. Tower tiers: see tower() in src/buildings.js; the chapel spire above 41 m is estimated from photos (the laser scan missed it).",
+ "about": "Materials by OSM building id, judged by eye from photos on middlebury.edu and from OSM building:material tags. mat: stone, smooth or clapboard. Tower tiers: see tower() in src/buildings.js; the chapel spire above 41 m is estimated from photos (the laser scan missed it). parts: see parts() in src/buildings.js. Roof colours come from tools/bake_ortho.py; the roof entries here are only a fallback.",
  "buildings": {
   "w29123236": {
    "wall": "#b9b4a8",
@@ -101,10 +101,10 @@
    "name": "Warner Hall"
   },
   "w182803108": {
-   "wall": "#e0ddd4",
+   "wall": "#d0c8b8",
    "roof": "#5a5d64",
    "mat": "stone",
-   "name": "Axinn Center at Starr Library"
+   "name": "Axinn"
   },
   "w29123242": {
    "wall": "#c9c4b8",
@@ -152,13 +152,429 @@
    "wall": "#c4beb2",
    "roof": "#6b6e74",
    "mat": "stone",
-   "name": "Davis Family Library"
+   "name": "Davis Family Library",
+   "parts": [
+    {
+     "poly": [
+      186.9,
+      -76.9,
+      230.5,
+      -80.5,
+      236.7,
+      -82.2,
+      237.5,
+      -69.7,
+      241.0,
+      -66.2,
+      243.2,
+      -58.0,
+      242.7,
+      -49.9,
+      240.0,
+      -45.2,
+      241.7,
+      -31.8,
+      235.4,
+      -31.1,
+      235.4,
+      -27.7,
+      194.2,
+      -23.7,
+      192.2,
+      -29.1,
+      189.1,
+      -29.1
+     ],
+     "y": [
+      -6,
+      8.6
+     ],
+     "wall": "#e6e3da",
+     "roof": "#f1eee8",
+     "mat": "stone"
+    },
+    {
+     "c": [
+      188.1,
+      -50.9
+     ],
+     "r": [
+      22.4,
+      22.4
+     ],
+     "inner": 10,
+     "a": [
+      92,
+      266
+     ],
+     "y": [
+      0,
+      2.9
+     ],
+     "wall": "#8f9698",
+     "mat": "zinc"
+    },
+    {
+     "c": [
+      188.1,
+      -50.9
+     ],
+     "r": [
+      22.4,
+      22.4
+     ],
+     "inner": 10,
+     "a": [
+      92,
+      266
+     ],
+     "y": [
+      2.9,
+      5.0
+     ],
+     "wall": "#8f9698",
+     "mat": "glass"
+    },
+    {
+     "c": [
+      188.1,
+      -50.9
+     ],
+     "r": [
+      22.4,
+      22.4
+     ],
+     "inner": 10,
+     "a": [
+      92,
+      266
+     ],
+     "y": [
+      5.0,
+      5.9
+     ],
+     "wall": "#8f9698",
+     "mat": "zinc"
+    },
+    {
+     "c": [
+      188.1,
+      -50.9
+     ],
+     "r": [
+      22.4,
+      22.4
+     ],
+     "inner": 10,
+     "a": [
+      92,
+      266
+     ],
+     "y": [
+      5.9,
+      8.2
+     ],
+     "wall": "#8f9698",
+     "mat": "glass"
+    },
+    {
+     "c": [
+      188.1,
+      -50.9
+     ],
+     "r": [
+      22.6,
+      13.6
+     ],
+     "inner": 99,
+     "a": [
+      90,
+      268
+     ],
+     "y": [
+      8.2,
+      11
+     ],
+     "wall": "#7d7873"
+    },
+    {
+     "c": [
+      188.1,
+      -50.9
+     ],
+     "r": [
+      26.2,
+      26.2
+     ],
+     "inner": 22.4,
+     "a": [
+      188,
+      268
+     ],
+     "y": [
+      -5,
+      8.8
+     ],
+     "wall": "#e6e3da",
+     "roof": "#f1eee8",
+     "mat": "stone"
+    },
+    {
+     "c": [
+      188.1,
+      -50.9
+     ],
+     "r": [
+      26.2,
+      26.2
+     ],
+     "inner": 25.6,
+     "a": [
+      92,
+      168
+     ],
+     "y": [
+      -1,
+      3.4
+     ],
+     "wall": "#e6e3da",
+     "roof": "#f1eee8",
+     "mat": "zinc"
+    },
+    {
+     "c": [
+      188.1,
+      -50.9
+     ],
+     "r": [
+      13.6,
+      13.6
+     ],
+     "inner": 10,
+     "a": [
+      84,
+      270
+     ],
+     "y": [
+      8,
+      11
+     ],
+     "wall": "#8f9698"
+    },
+    {
+     "c": [
+      188.1,
+      -50.9
+     ],
+     "r": [
+      13.5,
+      13.5
+     ],
+     "a": [
+      84,
+      270
+     ],
+     "y": [
+      11,
+      13.4
+     ],
+     "wall": "#8f9698",
+     "mat": "glass"
+    },
+    {
+     "c": [
+      188.1,
+      -50.9
+     ],
+     "r": [
+      13.9,
+      13.9
+     ],
+     "a": [
+      84,
+      270
+     ],
+     "y": [
+      13.4,
+      14.1
+     ],
+     "wall": "#e6e3da",
+     "roof": "#f1eee8"
+    },
+    {
+     "poly": [
+      187.5,
+      -57.1,
+      231.2,
+      -61.6,
+      232.2,
+      -50.6,
+      188.3,
+      -45.8
+     ],
+     "y": [
+      8.6,
+      13.4
+     ],
+     "wall": "#8f9698",
+     "mat": "glass"
+    },
+    {
+     "poly": [
+      186.9,
+      -57.3,
+      231.5,
+      -62.0,
+      232.6,
+      -50.3,
+      188.0,
+      -45.5
+     ],
+     "y": [
+      13.4,
+      14.1
+     ],
+     "wall": "#e6e3da",
+     "roof": "#f1eee8"
+    },
+    {
+     "poly": [
+      190.8,
+      -64.3,
+      227.6,
+      -68.4,
+      229.2,
+      -62.4,
+      191.8,
+      -58.0
+     ],
+     "y": [
+      8.6,
+      10.4
+     ],
+     "wall": "#8f9698",
+     "roof": "#6f7678"
+    },
+    {
+     "poly": [
+      192.6,
+      -45.2,
+      229.2,
+      -49.0,
+      229.7,
+      -44.3,
+      193.1,
+      -40.4
+     ],
+     "y": [
+      8.6,
+      10.4
+     ],
+     "wall": "#8f9698",
+     "roof": "#7d7873"
+    },
+    {
+     "poly": [
+      189.9,
+      -84.3,
+      196.3,
+      -85.1,
+      196.9,
+      -75.4,
+      190.6,
+      -74.6
+     ],
+     "y": [
+      -6,
+      10
+     ],
+     "wall": "#e6e3da",
+     "roof": "#f1eee8",
+     "mat": "smooth"
+    },
+    {
+     "poly": [
+      198.9,
+      -85.9,
+      205.5,
+      -86.7,
+      206.0,
+      -75.9,
+      199.6,
+      -75.1
+     ],
+     "y": [
+      -6,
+      10
+     ],
+     "wall": "#e6e3da",
+     "roof": "#f1eee8",
+     "mat": "smooth"
+    },
+    {
+     "poly": [
+      207.9,
+      -86.9,
+      214.7,
+      -87.8,
+      215.2,
+      -77.0,
+      208.6,
+      -76.2
+     ],
+     "y": [
+      -6,
+      10
+     ],
+     "wall": "#e6e3da",
+     "roof": "#f1eee8",
+     "mat": "smooth"
+    },
+    {
+     "poly": [
+      216.8,
+      -88.0,
+      224.1,
+      -88.8,
+      224.6,
+      -78.3,
+      217.5,
+      -77.5
+     ],
+     "y": [
+      -6,
+      10
+     ],
+     "wall": "#e6e3da",
+     "roof": "#f1eee8",
+     "mat": "smooth"
+    },
+    {
+     "poly": [
+      224.3,
+      -84.3,
+      229.5,
+      -84.8,
+      230.0,
+      -78.9,
+      224.9,
+      -78.3
+     ],
+     "y": [
+      -6,
+      8.6
+     ],
+     "wall": "#e6e3da",
+     "roof": "#f1eee8",
+     "mat": "stone"
+    }
+   ]
   },
   "w29126517": {
-   "wall": "#bfbab0",
+   "wall": "#e4e0d6",
    "roof": "#50555e",
    "mat": "stone",
-   "name": "McCardell Bicentennial Hall"
+   "name": "McCardell Bicentennial"
   },
   "w372279551": {
    "wall": "#d2cec4",
@@ -185,10 +601,10 @@
    "name": "Kappa Delta Rho"
   },
   "w144658533": {
-   "wall": "#b9b4a8",
+   "wall": "#a8998e",
    "roof": "#5a5d64",
    "mat": "stone",
-   "name": "Kevin P. Mahaney '84 Center for the Arts"
+   "name": "Mahaney"
   },
   "w238358322": {
    "wall": "#f1efe9",
@@ -321,6 +737,200 @@
    "wall": "#f1efe9",
    "roof": "#5a5d64",
    "mat": "clapboard"
+  },
+  "w1466091771": {
+   "name": "New Battell Hall",
+   "wall": "#bdb3a0",
+   "mat": "stone",
+   "parts": [
+    {
+     "box": [
+      -210,
+      -399.4,
+      0.18,
+      0.984,
+      60,
+      14.5
+     ],
+     "y": [
+      2.5,
+      15.5
+     ],
+     "ridge": 20.5,
+     "wall": "#bdb3a0",
+     "roof": "#a3adae",
+     "mat": "stone"
+    },
+    {
+     "box": [
+      -190.9,
+      -378.6,
+      0.993,
+      -0.12,
+      61,
+      14.5
+     ],
+     "y": [
+      2.5,
+      15.5
+     ],
+     "ridge": 20.5,
+     "wall": "#bdb3a0",
+     "roof": "#a3adae",
+     "mat": "stone"
+    },
+    {
+     "poly": [
+      -210.6,
+      -428.8,
+      -210.2,
+      -426.8,
+      -213.2,
+      -426.3,
+      -213.5,
+      -428.2
+     ],
+     "y": [
+      13.5,
+      23.0
+     ],
+     "wall": "#bdb3a0",
+     "mat": "smooth"
+    },
+    {
+     "poly": [
+      -216.9,
+      -427.6,
+      -216.5,
+      -425.7,
+      -219.5,
+      -425.1,
+      -219.8,
+      -427.1
+     ],
+     "y": [
+      13.5,
+      23.0
+     ],
+     "wall": "#bdb3a0",
+     "mat": "smooth"
+    },
+    {
+     "poly": [
+      -164.7,
+      -386.5,
+      -162.7,
+      -386.7,
+      -162.3,
+      -383.8,
+      -164.3,
+      -383.5
+     ],
+     "y": [
+      13.5,
+      23.0
+     ],
+     "wall": "#bdb3a0",
+     "mat": "smooth"
+    },
+    {
+     "poly": [
+      -163.9,
+      -380.2,
+      -161.9,
+      -380.4,
+      -161.5,
+      -377.4,
+      -163.5,
+      -377.2
+     ],
+     "y": [
+      13.5,
+      23.0
+     ],
+     "wall": "#bdb3a0",
+     "mat": "smooth"
+    }
+   ]
+  },
+  "w29233401": {
+   "wall": "#b5a68c",
+   "mat": "stone",
+   "name": "LaForce Hall"
+  },
+  "w744144199": {
+   "wall": "#b5a68c",
+   "mat": "stone",
+   "name": "Milliken Hall"
+  },
+  "w29233543": {
+   "wall": "#b5a68c",
+   "mat": "stone",
+   "name": "Kelly Hall"
+  },
+  "w29127386": {
+   "wall": "#b5a68c",
+   "mat": "stone",
+   "name": "Hadley Hall"
+  },
+  "w275558942": {
+   "wall": "#b5a68c",
+   "mat": "stone",
+   "name": "Lang Hall"
+  },
+  "w273373996": {
+   "wall": "#b5a68c",
+   "mat": "stone",
+   "name": "Ross Dining Hall"
+  },
+  "w744144198": {
+   "wall": "#efece4",
+   "mat": "smooth",
+   "name": "Ross Tower"
+  },
+  "w29639940": {
+   "wall": "#f3f2ee",
+   "mat": "clapboard",
+   "name": "Franklin Environmental"
+  },
+  "w29233715": {
+   "wall": "#c9ccca",
+   "mat": "glass",
+   "name": "Atwater Dining Hall"
   }
- }
+ },
+ "fields": [
+  {
+   "name": "running track",
+   "at": [
+    327,
+    525
+   ],
+   "fill": "#7fa04e",
+   "edge": [
+    [
+     9,
+     "#a8605a"
+    ]
+   ]
+  },
+  {
+   "name": "Kohn Field",
+   "at": [
+    88,
+    594
+   ],
+   "fill": "#75895a",
+   "edge": [
+    [
+     6,
+     "#48588e"
+    ],
+    [
+     0.4,
+     "#eceade"
+    ]
+   ]
+  }
+ ]
 }

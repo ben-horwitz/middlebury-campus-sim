@@ -16,8 +16,11 @@ function paint(ctx, data, field, s, mask) {
   const ring = r => { ctx.moveTo(X(r[0][0]), Z(r[0][1])); for (const p of r) ctx.lineTo(X(p[0]), Z(p[1])); ctx.closePath(); };
   for (const k of AREA_ORDER) {
     if (mask && !NO_TREES.has(k)) continue;
-    ctx.fillStyle = mask ? '#fff' : palette[k];
-    for (const a of data.areas) if (a.k === k) { ctx.beginPath(); a.rings.map(toPts).forEach(ring); ctx.fill('evenodd'); }
+    for (const a of data.areas) if (a.k === k) {
+      ctx.fillStyle = mask ? '#fff' : a.c || palette[k];
+      ctx.beginPath(); a.rings.map(toPts).forEach(ring); ctx.fill('evenodd');
+      if (!mask && k === 'pitch') markings(ctx, toPts(a.rings[0]), a, s, X, Z, data.fields || []);
+    }
   }
   ctx.lineCap = ctx.lineJoin = 'round';
   for (const k of ['road', 'path', 'steps']) {
@@ -29,6 +32,28 @@ function paint(ctx, data, field, s, mask) {
       for (const q of pts) ctx.lineTo(X(q[0]), Z(q[1]));
       ctx.stroke();
     }
+  }
+}
+
+// Court lines on hard courts, and the coloured edges of single fields (data/<name>-style.json "fields": the running
+// track around its infield, the hockey turf's border), matched by a point inside them.
+function markings(ctx, r, a, s, X, Z, fields) {
+  const inside = ([x, z]) => r.reduce((c, p, i) => { const q = r[(i + 1) % r.length]; return (p[1] > z) !== (q[1] > z) && x < (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1]) + p[0] ? !c : c; }, false);
+  const f = fields.find(f => inside(f.at)), size = Math.abs(r.reduce((t, p, i) => { const q = r[(i + 1) % r.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
+  if (f) {
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = f.fill; ctx.fill();
+    for (const [w, c] of f.edge) { ctx.strokeStyle = c; ctx.lineWidth = 2 * w * s; ctx.stroke(); }
+    ctx.restore();
+  } else if (a.c && parseInt(a.c.slice(5), 16) > parseInt(a.c.slice(1, 3), 16) + 15 && size > 120 && size < 320 && r.length <= 6) { // a tennis court
+    const L = i => Math.hypot(r[(i + 1) % r.length][0] - r[i][0], r[(i + 1) % r.length][1] - r[i][1]);
+    const k = r.map((_, i) => i).sort((i, j) => L(j) - L(i))[0], A = r[k], B = r[(k + 1) % r.length], w = size / L(k), l = L(k);
+    const u = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], c = r.reduce((t, p) => [t[0] + p[0] / r.length, t[1] + p[1] / r.length], [0, 0]);
+    const at = (p, q) => [X(c[0] + u[0] * p - u[1] * q), Z(c[1] + u[1] * p + u[0] * q)], line = (...P) => { ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(...at(...p)) : ctx.moveTo(...at(...p))); ctx.stroke(); };
+    ctx.strokeStyle = 'rgba(245,245,240,.85)'; ctx.lineWidth = 0.35 * s;
+    const h = l / 2 - 0.3, v = w / 2 - 0.3, i = v * 0.75, e = h * 0.54;
+    line([-h, -v], [h, -v], [h, v], [-h, v], [-h, -v]); line([-h, -i], [h, -i]); line([-h, i], [h, i]);
+    line([-e, -i], [-e, i]); line([e, -i], [e, i]); line([-e, 0], [e, 0]); line([0, -v], [0, v]);
   }
 }
 

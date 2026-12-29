@@ -40,8 +40,13 @@ Building names are as mapped in OpenStreetMap, so Mead Chapel appears as "Middle
 
 ## Materials
 
-Wall and roof materials for individual buildings are in `data/middlebury-style.json`, by OpenStreetMap id. They were
-judged by eye from photos on middlebury.edu and from OpenStreetMap tags. No photos are included in this project.
+`tools/bake_ortho.py --name middlebury` (after `tools/bake_lidar.py`) measures every roof's colour, and the hard courts,
+from the Vermont Center for Geographic Information's public aerial imagery. The imagery itself is not stored.
+
+Wall materials for individual buildings are in `data/middlebury-style.json`, by OpenStreetMap id, judged by eye from
+published photos of each building and from OpenStreetMap tags. Davis Family Library and New Battell Hall are composed
+there by hand (`parts`); New Battell's heights are estimated, because it is newer than the laser scan. No photos are
+included in this project.
 
 ## Credits and licences
 
