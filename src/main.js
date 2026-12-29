@@ -87,7 +87,10 @@ async function main() {
   for (const b of document.querySelectorAll('[data-season]')) b.addEventListener('click', () => { choose(b.dataset.season); canvas.focus(); });
   $('snowfall').addEventListener('click', () => { snowfall(); canvas.focus(); });
   addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey) return; if (e.code === 'Digit1') choose('fall'); if (e.code === 'Digit2') choose('winter'); if (e.code === 'KeyN') snowfall(); });
-  const asked = new URLSearchParams(location.search).get('season'); choose(asked in SEASONS ? asked : 'fall');
+  const as = who => { player.become(who); for (const b of document.querySelectorAll('[data-as]')) b.setAttribute('aria-pressed', String(b.dataset.as === player.state.who)); };
+  for (const b of document.querySelectorAll('[data-as]')) b.addEventListener('click', () => { as(b.dataset.as); canvas.focus(); });
+  addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat && !e.ctrlKey && !e.metaKey) as(player.state.who === 'panther' ? 'rider' : 'panther'); });
+  const query = new URLSearchParams(location.search), asked = query.get('season'); as(query.get('as') || 'panther'); choose(asked in SEASONS ? asked : 'fall');
 
   // spawn at the campus's start point (else the origin), or the nearest point to it outside every building (spiral search)
   const start = SPAWN[name] || { x: 0, z: 0, yaw: 0 };

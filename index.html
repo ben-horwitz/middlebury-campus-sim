@@ -31,10 +31,10 @@
   #place:empty { display: none; }
   #hint { left: 12px; bottom: 44px; opacity: .8; }
   #about { left: 12px; top: 12px; font-size: 12px; }
-  #season { top: 12px; right: 12px; padding: 4px; display: flex; gap: 4px; pointer-events: auto; }
-  #season button { font: inherit; padding: 5px 12px; border: 0; border-radius: 3px; background: transparent; color: inherit; cursor: pointer; }
-  #season button:hover { background: rgb(255 255 255 / .55); } #season button[aria-pressed=true] { background: #223; color: #fff; } #season button:focus-visible { outline: 2px solid #1d4f91; }
-  #season button[hidden] { display: none; }
+  .pick { right: 12px; padding: 4px; display: flex; gap: 4px; pointer-events: auto; } #season { top: 12px; } #who { top: 54px; }
+  .pick button { font: inherit; padding: 5px 12px; border: 0; border-radius: 3px; background: transparent; color: inherit; cursor: pointer; }
+  .pick button:hover { background: rgb(255 255 255 / .55); } .pick button[aria-pressed=true] { background: #223; color: #fff; } .pick button:focus-visible { outline: 2px solid #1d4f91; }
+  .pick button[hidden] { display: none; }
   #credit { right: 0; bottom: 0; border-radius: 4px 0 0 0; font-size: 11px; pointer-events: auto; }
   #credit a { color: inherit; }
 </style>
@@ -42,8 +42,9 @@
 <body>
 <canvas id="view" tabindex="0"></canvas>
 <div id="place" class="hud"></div>
-<div id="hint" class="hud">Click, then move the mouse to look (or drag) · WASD to walk · Shift to run · Space to jump · <b>F to fly</b> (Space up, C down, scroll for speed) · <b>1</b> fall · <b>2</b> winter · <b>N</b> snowfall</div>
-<div id="season" class="hud"><button data-season="fall" aria-pressed="true">Fall</button><button data-season="winter" aria-pressed="false">Winter</button><button id="snowfall" hidden>Let it snow</button></div>
+<div id="hint" class="hud">Click, then move the mouse to look (or drag) · WASD to walk · Shift to run · Space to jump · <b>F to fly</b> (Space up, C down, scroll for speed) · <b>1</b> fall · <b>2</b> winter · <b>N</b> snowfall · <b>P</b> panther or football player</div>
+<div id="who" class="hud pick"><button data-as="panther" aria-pressed="true">Panther</button><button data-as="rider" aria-pressed="false">Football player</button></div>
+<div id="season" class="hud pick"><button data-season="fall" aria-pressed="true">Fall</button><button data-season="winter" aria-pressed="false">Winter</button><button id="snowfall" hidden>Let it snow</button></div>
 <div id="about" class="hud">Unofficial student project · not affiliated with Middlebury College</div>
 <div id="credit" class="hud"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a><span id="credit-more"></span></div>
 <div id="loading"><h1>Middlebury Campus Walk</h1><p>Unofficial student project. Not affiliated with Middlebury College.</p><div class="track"><div id="bar"></div></div><div id="status">Loading</div></div>

@@ -1,4 +1,4 @@
-// player.js: input, walking, flying, and a third-person camera (the character itself is panther.js).
+// player.js: input, walking, flying, and a third-person camera (the characters are panther.js and rider.js).
 //
 // - WASD / arrows to walk (relative to where the camera looks), Shift to sprint, Space to jump. Click the canvas for
 //   pointer lock, then the mouse turns the camera; dragging works too.
@@ -12,14 +12,16 @@
 // - Snow slows you by its depth: open drifts are hard going, a plowed path is not (snow.js).
 import * as THREE from 'three';
 import { createPanther } from './panther.js';
+import { createRider } from './rider.js';
 import { inside, closest } from './geom.js';
 
-const R = 0.42, WALK = 3.4, SPRINT = 10.5, DIST = 4.3, EYE = 1.12;
+const R = 0.42, WALK = 3.4, SPRINT = 10.5, EYE = 1.12;
+const CAST = { panther: { eye: EYE, dist: 4.3 }, rider: { eye: 1.42, dist: 4.7 } }, CRUISE = 6, FAST = 14; // the scooter: cruising and flat out, m/s
 const FLY = 28, FLY_MIN = 6, FLY_MAX = 120, CEILING = 450; // metres per second, metres above the ground
 
 export function createPlayer({ camera, dom, heightAt, buildings, snow }) {
   const pos = new THREE.Vector3(0, heightAt(0, 0), 0);
-  const st = { yaw: 0, camYaw: 0, camPitch: -0.18, vy: 0, ground: true, speed: 0, camDist: DIST, sprint: false, fly: false, flySpeed: FLY };
+  const st = { yaw: 0, camYaw: 0, camPitch: -0.18, vy: 0, ground: true, speed: 0, camDist: 4.3, who: 'panther', roll: 0, sprint: false, fly: false, flySpeed: FLY };
   const keys = new Set();
 
   const cat = createPanther((dx, dz, yaw, front, speed) => { // a paw lands: press it into the snow, throw up some powder
@@ -29,7 +31,16 @@ export function createPlayer({ camera, dom, heightAt, buildings, snow }) {
     if (d > 0.18 && front) snow.stamp(pos.x, pos.z, 0.17, (d - 0.12) * 0.42, yaw, 1.7); // the chest pushes a furrow between the holes
     if (d > 0.05) snow.kick(x, heightAt(x, z) + d * 0.8, z, Math.sin(yaw) * speed * 0.35, Math.cos(yaw) * speed * 0.35, quick ? 9 : 2);
   });
-  const { rig } = cat; let lastYaw = 0, sink = 0;
+  const rig = new THREE.Group(); rig.rotation.order = 'YXZ'; rig.add(cat.rig); let lastYaw = 0, sink = 0, rider = null, sinceTrack = 0;
+  function become(who) { // the football player is built the first time he is picked
+    if (who === 'rider' && !rider) { rider = createRider(); rig.add(rider.rig); }
+    st.who = who in CAST ? who : 'panther'; st.roll = 0; cat.rig.visible = st.who === 'panther'; if (rider) rider.rig.visible = st.who === 'rider';
+  }
+  function tyres(moved, depth) { // the wheels cut one narrow groove, pressed every 20 cm
+    sinceTrack += moved; if (!depth || !st.ground || sinceTrack < 0.2) return; sinceTrack = 0;
+    const d = Math.min(depth * 0.6, 0.15), s = Math.sin(st.yaw), c = Math.cos(st.yaw); snow.stamp(pos.x + s * 0.4, pos.z + c * 0.4, 0.042, d, st.yaw, 4.2);
+    if (depth > 0.05 && st.speed > 3) snow.kick(pos.x + s * 0.5, heightAt(pos.x, pos.z) + depth, pos.z + c * 0.5, s * st.speed * 0.4, c * st.speed * 0.4, st.speed > 8 ? 4 : 1);
+  }
 
   // ---- input
   addEventListener('keydown', e => { if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys.add(e.code); if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) setFly(!st.fly); if (e.code === 'Space' && st.ground && !st.fly) { st.vy = 5.4; st.ground = false; } });
@@ -98,7 +109,12 @@ export function createPlayer({ camera, dom, heightAt, buildings, snow }) {
     st.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
     if (st.fly) return flyStep(dt);
     const x0 = pos.x, z0 = pos.z;
-    if (move.lengthSq() > 0) {
+    if (st.who === 'rider') { // momentum: push up to speed, steer, coast to a stop
+      const on = move.lengthSq() > 0, top = on ? (st.sprint ? FAST : CRUISE) / (1 + 4 * snow.depthAt(pos.x, pos.z)) : 0;
+      if (on) { const want = Math.atan2(-move.x, -move.z); st.yaw += Math.atan2(Math.sin(want - st.yaw), Math.cos(want - st.yaw)) * Math.min(1, dt * 5); }
+      st.roll += Math.max(-(on ? 7 : 3.5) * dt, Math.min((st.sprint ? 7 : 5) * dt, top - st.roll));
+      pos.x -= Math.sin(st.yaw) * st.roll * dt; pos.z -= Math.cos(st.yaw) * st.roll * dt;
+    } else if (move.lengthSq() > 0) {
       move.normalize().multiplyScalar((st.sprint ? SPRINT : WALK) / (1 + 2.6 * snow.depthAt(pos.x, pos.z)) * dt);
       pos.add(move);
       const want = Math.atan2(-move.x, -move.z); // turn toward where it walks
@@ -111,18 +127,19 @@ export function createPlayer({ camera, dom, heightAt, buildings, snow }) {
     else if (st.ground && pos.y - g < 0.4 && st.vy <= 0) pos.y = g; // stick to downhill slopes
 
     const moved = Math.hypot(pos.x - x0, pos.z - z0), depth = snow.depthAt(pos.x, pos.z);
+    if (st.who === 'rider') { st.roll = Math.min(st.roll, moved / Math.max(dt, 1e-3) + 0.5); tyres(moved, depth); }
     st.speed += (moved / Math.max(dt, 1e-3) - st.speed) * Math.min(1, dt * 10); sink += (Math.min(depth * 0.8, 0.30) - sink) * Math.min(1, dt * 6);
     rig.position.set(pos.x, pos.y + depth + 0.012, pos.z); // stands on the snow, paws sunk into it
     rig.rotation.y = st.yaw;
     const dyaw = Math.atan2(Math.sin(st.yaw - lastYaw), Math.cos(st.yaw - lastYaw)) / Math.max(dt, 1e-3); lastYaw = st.yaw;
-    cat.update(dt, { moved, speed: st.speed, air: !st.ground && pos.y > g + 0.08, yaw: st.yaw, dyaw, sink: st.ground ? sink : 0, vy: st.vy });
+    (st.who === 'rider' ? rider : cat).update(dt, { moved, speed: st.speed, air: !st.ground && pos.y > g + 0.08, yaw: st.yaw, dyaw, sink: st.ground ? sink : 0, vy: st.vy, going: move.lengthSq() > 0 });
     const lie = heightAt(pos.x - Math.sin(st.yaw) * 0.5, pos.z - Math.cos(st.yaw) * 0.5) - heightAt(pos.x + Math.sin(st.yaw) * 0.5, pos.z + Math.cos(st.yaw) * 0.5);
-    rig.rotation.x = Math.atan(lie); rig.rotation.order = 'YXZ'; // along the slope
+    rig.rotation.x = Math.atan(lie); // along the slope
 
     // camera: orbit the pivot, pull in when blocked
-    const pivot = new THREE.Vector3(pos.x, pos.y + EYE + depth, pos.z);
+    const pivot = new THREE.Vector3(pos.x, pos.y + CAST[st.who].eye + depth, pos.z);
     const dir = new THREE.Vector3(Math.sin(st.camYaw) * Math.cos(st.camPitch), -Math.sin(st.camPitch), Math.cos(st.camYaw) * Math.cos(st.camPitch));
-    const want = DIST * (st.sprint ? 1.12 : 1);
+    const want = CAST[st.who].dist * (st.sprint ? 1.12 : 1);
     let free = want;
     for (let t = 0.3; t <= want; t += 0.25) { const p = pivot.clone().addScaledVector(dir, t); if (solid(p.x, p.y - depth, p.z)) { free = Math.max(0.3, t - 0.3); break; } }
     st.camDist = free < st.camDist ? free : st.camDist + (free - st.camDist) * Math.min(1, dt * 3);
@@ -134,7 +151,7 @@ export function createPlayer({ camera, dom, heightAt, buildings, snow }) {
   }
 
   return {
-    rig, pos, state: st, update, setFly,
+    rig, pos, state: st, update, setFly, become,
     go(x, z) { pos.set(x, heightAt(x, z), z); st.vy = 0; },
     look(yaw, pitch = st.camPitch) { st.camYaw = yaw; st.camPitch = pitch; },
   };

@@ -3,13 +3,13 @@
 // the sides, open jaws). It is our own sculpt: no college logo or lettering is used or traced.
 //
 // One continuous skin. The cat is described as soft-joined capsules hung on a skeleton (FLESH); at load time they are
-// melted together into a distance field, the field is skinned with a mesh (surface nets, ~1.2 cm cells), and each point
-// is tied to the bones nearest it. Every frame the skeleton moves and the skin follows.
+// melted together into one skin (skin.js). Every frame the skeleton moves and the skin follows.
 // The gait advances with distance walked, so a planted paw stays planted: a four-beat walk that opens into a bounding
 // run. onStep(x, z, yaw, front) fires as each paw lands (snow.js presses the track there). It faces -z.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solidMaterial, paint } from './look.js';
+import { buildSkin } from './skin.js';
 
 const FUR = '#222227', DEEP = '#141417', MUZZLE = '#2d2d33', S = 1.16;
 const ball = (r, x, y, z, hex, sx = 1, sy = 1, sz = 1) => paint(new THREE.SphereGeometry(r, 18, 12).scale(sx, sy, sz).translate(x, y, z), hex);
@@ -80,37 +80,12 @@ export function createPanther(onStep) {
 
   // ---- the skin, made once in the standing pose
   pose(0, { moved: 0, speed: 0, air: false, yaw: 0, dyaw: 0, sink: 0, vy: 0 });
-  rig.scale.setScalar(1); rig.updateMatrixWorld(true);
-  const rest = bones.map(b => b.matrixWorld.clone().invert()), prims = flesh.map(f => ({ ...f, a: new THREE.Vector3(...f.a).applyMatrix4(bones[f.b].matrixWorld), c: new THREE.Vector3(...f.c).applyMatrix4(bones[f.b].matrixWorld) }));
-  const dist = (f, x, y, z) => { const w = 1 / f.w, ax = f.a.x, dx = f.c.x - ax, dy = f.c.y - f.a.y, dz = f.c.z - f.a.z, px = x - ax, py = y - f.a.y, pz = z - f.a.z, t = Math.max(0, Math.min(1, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz))), ex = (px - dx * t) * w, ey = py - dy * t, ez = pz - dz * t; return Math.sqrt(ex * ex + ey * ey + ez * ez) - f.ra - (f.rb - f.ra) * t; };
-  const field = (x, y, z) => { let d = 1; for (const f of prims) { const e = dist(f, x, y, z); if (e > d + f.k) continue; const h = Math.max(0, f.k - Math.abs(d - e)) / f.k; d = Math.min(d, e) - h * h * f.k * 0.25; } return d; };
-  const C = 0.012, lo = [-0.228, -0.012, -0.90], n = [38, 77, 218], id = (i, j, k) => (k * n[1] + j) * n[0] + i, val = new Float32Array(n[0] * n[1] * n[2]).fill(1);
-  for (let k = 0; k < n[2]; k += 3) for (let j = 0; j < n[1]; j += 3) for (let i = 0; i < n[0]; i += 3) { // coarse blocks far from the skin are skipped
-    const near = field(lo[0] + (i + 1) * C, lo[1] + (j + 1) * C, lo[2] + (k + 1) * C); for (let c = k; c < Math.min(k + 3, n[2]); c++) for (let b = j; b < Math.min(j + 3, n[1]); b++) for (let a = i; a < Math.min(i + 3, n[0]); a++) val[id(a, b, c)] = Math.abs(near) > 0.05 ? near : field(lo[0] + a * C, lo[1] + b * C, lo[2] + c * C);
-  }
-  const at = new Int32Array(val.length).fill(-1), P = [], I = [], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-  for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) {
-    const v = [0, 1, 2, 3, 4, 5, 6, 7].map(q => val[id(i + (q & 1), j + (q >> 1 & 1), k + (q >> 2))]); let c = 0, s = [0, 0, 0];
-    for (const [a, b] of E) if ((v[a] < 0) !== (v[b] < 0)) { const t = v[a] / (v[a] - v[b]); for (let q = 0; q < 3; q++) s[q] += (a >> q & 1) + ((b >> q & 1) - (a >> q & 1)) * t; c++; }
-    if (c) { at[id(i, j, k)] = P.length / 3; P.push(lo[0] + (i + s[0] / c) * C, lo[1] + (j + s[1] / c) * C, lo[2] + (k + s[2] / c) * C); }
-  }
-  const quad = (a, b, c, d, flip) => { if (Math.min(a, b, c, d) < 0) return; flip ? I.push(a, c, b, a, d, c) : I.push(a, b, c, a, c, d); };
-  for (let k = 1; k < n[2] - 1; k++) for (let j = 1; j < n[1] - 1; j++) for (let i = 1; i < n[0] - 1; i++) {
-    const o = val[id(i, j, k)] < 0;
-    if (o !== val[id(i + 1, j, k)] < 0) quad(at[id(i, j - 1, k - 1)], at[id(i, j, k - 1)], at[id(i, j, k)], at[id(i, j - 1, k)], !o);
-    if (o !== val[id(i, j + 1, k)] < 0) quad(at[id(i - 1, j, k - 1)], at[id(i - 1, j, k)], at[id(i, j, k)], at[id(i, j, k - 1)], !o);
-    if (o !== val[id(i, j, k + 1)] < 0) quad(at[id(i - 1, j - 1, k)], at[id(i, j - 1, k)], at[id(i, j, k)], at[id(i - 1, j, k)], !o);
-  }
-  const HZ = head.getWorldPosition(new THREE.Vector3()).z, count = P.length / 3, p0 = new Float32Array(P), n0 = new Float32Array(P.length), col = new Float32Array(P.length), who = new Uint8Array(count * 4), how = new Float32Array(count * 4), tone = new THREE.Color(), fur = new THREE.Color(FUR), deep = new THREE.Color(DEEP), muzzle = new THREE.Color(MUZZLE);
-  for (let v = 0; v < count; v++) {
-    const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], e = 0.004, g = [field(x + e, y, z) - field(x - e, y, z), field(x, y + e, z) - field(x, y - e, z), field(x, y, z + e) - field(x, y, z - e)], l = Math.hypot(...g) || 1; n0.set(g.map(q => q / l), v * 3);
-    const near = new Map(); for (const f of prims) near.set(f.b, Math.min(near.get(f.b) ?? 9, dist(f, x, y, z))); const best = [...near].sort((a, b) => a[1] - b[1]).slice(0, 4), d0 = best[0][1]; let sum = 0;
-    best.forEach(([b, d], q) => { const w = Math.exp(-(d - d0) / (best[0][0] >= tail[0].userData.i ? 0.07 : 0.026)); who[v * 4 + q] = b; how[v * 4 + q] = w; sum += w; }); for (let q = 0; q < 4; q++) how[v * 4 + q] /= sum;
-    const h = best[0][0]; tone.copy(fur).lerp(deep, Math.max(0, 1 - y / 0.25) * 0.8); if (h === head.userData.i && z < HZ - 0.085) tone.lerp(muzzle, Math.min(1, (HZ - 0.085 - z) / 0.04)); if (h === tail[8].userData.i || h === tail[9].userData.i) tone.copy(deep); col.set([tone.r, tone.g, tone.b], v * 3);
-  }
-  const geo = new THREE.BufferGeometry(), posA = new THREE.BufferAttribute(p0.slice(), 3).setUsage(THREE.DynamicDrawUsage), nrmA = new THREE.BufferAttribute(n0.slice(), 3).setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('position', posA); geo.setAttribute('normal', nrmA); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(I);
-  const mat = solidMaterial(1), skin = new THREE.Mesh(geo, mat); skin.frustumCulled = false; rig.add(skin);
+  const mat = solidMaterial(1), fur = new THREE.Color(FUR), deep = new THREE.Color(DEEP), muzzle = new THREE.Color(MUZZLE), headAt = head.userData.i, tailAt = tail[0].userData.i;
+  rig.scale.setScalar(1); rig.updateMatrixWorld(true); const hz = head.getWorldPosition(new THREE.Vector3()).z;
+  const body3 = buildSkin({
+    rig, bones, flesh, mat, cell: 0.012, lo: [-0.228, -0.012, -0.90], n: [38, 77, 218], soft: b => b >= tailAt ? 0.07 : 0.026,
+    colour(tone, b, p) { tone.copy(fur).lerp(deep, Math.max(0, 1 - p.y / 0.25) * 0.8); if (b === headAt && p.z < hz - 0.085) tone.lerp(muzzle, Math.min(1, (hz - 0.085 - p.z) / 0.04)); if (b >= tailAt + 8) tone.copy(deep); },
+  }), { field } = body3;
   const V3 = new THREE.Vector3(), skinAt = (x, y) => { for (let z = -0.03; z > -0.25; z -= 0.001) { V3.set(x, y, z).applyMatrix4(head.matrixWorld); if (field(V3.x, V3.y, V3.z) > 0) return z; } return -0.1; }; // head-space depth of the face at (x, y)
   const ez = skinAt(0.046, 0.026), nz = skinAt(0, 0.014), fang = (x, y, z, l, r, up) => paint(new THREE.ConeGeometry(r, l, 10).rotateX(up ? 0.1 : Math.PI - 0.1).translate(x, y, z), '#b9b199');
   const hard = (g, to) => { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; to.add(m); };
@@ -122,17 +97,6 @@ export function createPanther(onStep) {
     ...[-1.5, -0.5, 0.5, 1.5].flatMap(i => [ball(0.0042, i * 0.0085, -0.043, -0.139, '#b9b199', 0.9, 1.3, 0.7)]),
   ]), head);
 
-  const mats = bones.map(() => new THREE.Matrix4()), inv = new THREE.Matrix4(), T = new THREE.Matrix4();
-  function skinNow() {
-    rig.updateMatrixWorld(true); inv.copy(rig.matrixWorld).invert(); bones.forEach((b, i) => mats[i].multiplyMatrices(T.multiplyMatrices(inv, b.matrixWorld), rest[i]));
-    const p = posA.array, m = nrmA.array;
-    for (let v = 0; v < count; v++) {
-      const i = v * 3, x = p0[i], y = p0[i + 1], z = p0[i + 2], a = n0[i], b = n0[i + 1], c = n0[i + 2]; let X = 0, Y = 0, Z = 0, NX = 0, NY = 0, NZ = 0;
-      for (let q = v * 4, e = q + 4; q < e; q++) { const w = how[q]; if (w < 0.01) continue; const t = mats[who[q]].elements; X += w * (t[0] * x + t[4] * y + t[8] * z + t[12]); Y += w * (t[1] * x + t[5] * y + t[9] * z + t[13]); Z += w * (t[2] * x + t[6] * y + t[10] * z + t[14]); NX += w * (t[0] * a + t[4] * b + t[8] * c); NY += w * (t[1] * a + t[5] * b + t[9] * c); NZ += w * (t[2] * a + t[6] * b + t[10] * c); }
-      p[i] = X; p[i + 1] = Y; p[i + 2] = Z; m[i] = NX; m[i + 1] = NY; m[i + 2] = NZ;
-    }
-    posA.needsUpdate = nrmA.needsUpdate = true;
-  }
   rig.scale.setScalar(S);
-  return { rig, points: count, update(dt, o) { pose(dt, o); if (rig.visible) skinNow(); } };
+  return { rig, update(dt, o) { pose(dt, o); if (rig.visible) body3.update(); } };
 }
