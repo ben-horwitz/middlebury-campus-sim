@@ -71,6 +71,7 @@ In winter a pop-up (or the signpost, or the link at the top right) takes you to 
 roam like the campus: you arrive at the foot of a lift and go where you like. Ski up to any of the four lifts and press E
 (or tap the button) to ride, look around on the way, then take any trail or the woods, climb back up, or fly (F). P
 changes character, N changes the snowfall, R finds the nearest trail, and M opens a map where a tap takes you anywhere.
+G (or the Snowmobile button) gets you on a snowmobile that climbs. The lifts in `src/lifts.js` are modelled on photographs.
 There is no road to it and no clock or score. The football player skis; the panther snowboards on all fours.
 `src/ski.js` is loaded only when you first go.
 
@@ -88,10 +89,11 @@ OpenStreetMap's; pars, handicaps and the yardages for four sets of tees are the 
 (`data/middlebury-golf.json`); the ground is the laser scan's. You start from the mapped tee nearest the yardage you
 choose, so a hole can play a little shorter than its card. The course opens in fall. Scores stay in your browser.
 
-## Restaurants
+## Shops and restaurants
 
-`src/shops.js` hangs the signs listed under `shops` in `data/middlebury-style.json`. Names and addresses are
-OpenStreetMap's. Sign colours, lettering, awnings and doors are made up, not copied from photos.
+`src/shops.js` builds the fronts listed under `shops` in `data/middlebury-style.json`. The Marquis, the buildings either
+side of it and the Battell Block follow photographs. The others are plain timber fronts: names and addresses are
+OpenStreetMap's, and the fronts themselves are estimates. Plain lettering, no logos.
 
 ## Materials
 
