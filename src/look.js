@@ -89,8 +89,9 @@ float smap(highp sampler2D t, mat4 m, vec3 p, float texel, float bias) {
   return s * 0.2;
 }
 float sunlight(vec3 p, vec3 n) {                                                          // 0 in shadow .. 1 in the sun
-  float a = smap(uShadowA, uMatA, p + n * 0.07, 1.0 / ${Q.shadow}.0, 0.00025), me = smap(uShadowP, uMatP, p + n * 0.03, 1.0 / 512.0, 0.0012);
-  if (a < 0.0) { a = smap(uShadowB, uMatB, p + n * 0.6, 1.0 / ${Q.shadow}.0, 0.0008); if (a < 0.0) a = 1.0; }
+  float g = 1.0 - clamp(dot(n, uSunDir), 0.0, 1.0); g *= g;                                   // light skimming a wall needs a wider berth, or the wall shades itself in stripes
+  float a = smap(uShadowA, uMatA, p + n * (0.07 + 0.22 * g), 1.0 / ${Q.shadow}.0, 0.00025), me = smap(uShadowP, uMatP, p + n * 0.03, 1.0 / 512.0, 0.0012);
+  if (a < 0.0) { a = smap(uShadowB, uMatB, p + n * (0.6 + 1.0 * g), 1.0 / ${Q.shadow}.0, 0.0008); if (a < 0.0) a = 1.0; }
   return a * abs(me);
 }
 vec3 ambient(vec3 n, float ao) { return mix(uBounce, uSkyAmb, 0.5 + 0.5 * n.y) * ao; }

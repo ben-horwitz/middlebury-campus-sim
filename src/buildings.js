@@ -244,7 +244,7 @@ function parts(B, list, base, own, ownKind, foot, same) {
       pitchedRoof(B, [...p.box, l * w], p.shape || 'gabled', y1, p.ridge - y1, wall, roof, base, p.run, kind, p.ends); if (p.deco) decorate(B, p.deco, [[q(-l / 2, -w / 2), q(l / 2, -w / 2), q(l / 2, w / 2), q(-l / 2, w / 2)]], base, wall, roof, rgb, st, kind); continue;
     }
     if (p.poly) {
-      const r = toPts(p.poly); if (r.reduce((t, q, i) => { const n = r[(i + 1) % r.length]; return t + q[0] * n[1] - n[0] * q[1]; }, 0) > 0) r.reverse();
+      const r = toPts(p.poly); if (r.reduce((t, q, i) => { const n = r[(i + 1) % r.length]; return t + q[0] * n[1] - n[0] * q[1]; }, 0) < 0) r.reverse();
       if (p.plane) { // one sloping roof over the whole outline: height = a + bx * x + bz * z
         const [a, bx, bz] = p.plane, at = q => a + bx * q[0] + bz * q[1], n = new THREE.Vector3(-bx, 1, -bz).normalize().toArray(), V = THREE.Vector2;
         r.forEach((q, i) => { const e = r[(i + 1) % r.length], L = Math.hypot(e[0] - q[0], e[1] - q[1]); if (L < 0.05) return;
