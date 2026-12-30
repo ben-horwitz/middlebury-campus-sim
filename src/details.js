@@ -45,7 +45,7 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind, she
     const disc = (s, d, r0, y, c, sides = 10, turn = 0) => { for (let i = 0; i < sides; i++) { const p = (i + turn) / sides * 2 * Math.PI, q = (i + 1 + turn) / sides * 2 * Math.PI; B.tri([[at(s, y, d), [0, y]], [at(s + Math.cos(p) * r0, y, d + Math.sin(p) * r0), [0, y]], [at(s + Math.cos(q) * r0, y, d + Math.sin(q) * r0), [0, y]]], [0, 1, 0], c, [99, N]); } };
     // glazing: one window drawn by the facade shader on its own small quad
     const glass = (s, w, y0, h, d, type = 0) => { const st = [h + 2, w - 0.16, w, w]; st.win = [h - 0.16, 0.08, type, 0, 0, 0]; quad([[s - w / 2, y0, d], [s + w / 2, y0, d], [s + w / 2, y0 + h, d], [s - w / 2, y0 + h, d]], [0, 0, 1], T, 1, st, [[0, 0], [w, 0], [w, h], [0, h]]); };
-    return { at, dir, quad, box, prism, round, disc, glass, block };
+    return { at, dir, quad, box, solid: block, prism, round, disc, glass, block };
   };
   const T = rgb(palette.trim, 0.96), DOOR = rgb('#1d2f52'), STEP = rgb('#b9b6ae'), DARK = rgb('#22262b');
   const spot = o => { if (o.at && o.on !== undefined) { const t = o.on * Math.PI / 180, n = [Math.sin(t), -Math.cos(t)]; return Object.assign(frame(o.at, [-n[1], n[0]], n), { L: o.L || 10 }); }
@@ -76,7 +76,7 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind, she
       }
     },
     gable(o, F) {
-      const { w, y, rise = 1.8, d = 0.5, y0 = -0.5 } = o, c = o.wall ? rgb(o.wall) : wall, st = [style[0], style[1], style[2], Math.floor((w - 0.8) / style[2]) * style[2]], m = (w - st[3]) / 2; st.win = style.win;
+      const { w, y, rise = 1.8, d = 0.5, y0 = -0.5 } = o, c = o.wall ? rgb(o.wall) : wall, st = [style[0], style[1], style[2], Math.floor((w - 0.8) / style[2]) * style[2]], m = (w - st[3]) / 2; st.win = style.win; F.solid(-w / 2, w / 2, y0, y, -0.3, d); // solid down to the ground, as drawn
       F.quad([[-w / 2, y0, d], [w / 2, y0, d], [w / 2, y, d], [-w / 2, y, d]], [0, 0, 1], c, o.wall ? 1 : kind, st, [[-m, y0], [w - m, y0], [w - m, y], [-m, y]]);
       for (const k of [-1, 1]) F.quad([[k * w / 2, y0, 0], [k * w / 2, y0, d], [k * w / 2, y, d], [k * w / 2, y, 0]], [k, 0, 0], c, N);
       if (o.quoins) for (const k of [-1, 1]) for (let q = 0; q * 0.45 < y; q++) { const l = q % 2 ? 0.75 : 0.5, a = k * w / 2, b = a - k * l; F.box(Math.min(a, b) - (k < 0 ? 0.04 : 0), Math.max(a, b) + (k > 0 ? 0.04 : 0), q * 0.45, q * 0.45 + 0.42, d - 0.3, d + 0.05, T); }

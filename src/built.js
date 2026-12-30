@@ -111,7 +111,7 @@ export function buildStructures(data, heightAt, { solids, rgb, batch }) {
   }
 
   // ---- benches and blocks of stone
-  for (const b of data.blocks || []) { const t = b.on * Math.PI / 180, y = heightAt(...b.at); B = batch(...b.at); prism(rect(...b.at, [Math.cos(t), Math.sin(t)], b.l, b.w), y - 0.4, y + b.h, hex(b.col), { top: hex(b.col, 1.08) }); }
+  for (const b of data.blocks || []) { const t = b.on * Math.PI / 180, y = b.y ?? heightAt(...b.at); B = batch(...b.at); prism(rect(...b.at, [Math.cos(t), Math.sin(t)], b.l, b.w), y - (b.deep || 0.4), y + b.h, hex(b.col), { top: hex(b.col, 1.08) }); }
 
   // ---- rings of stones: a labyrinth, a fire pit
   for (const [x, z, R, h, c] of data.circles || []) { const n = Math.max(7, Math.round(2 * Math.PI * R / 0.62)); B = batch(x, z); for (let i = 0; i < n; i++) { if (R > 1 && h < 0.3 && i === 0) continue; const a = i / n * 2 * Math.PI, p = [x + Math.cos(a) * R, z + Math.sin(a) * R], y = heightAt(...p), k = 0.36 + 0.16 * Math.sin(i * 7.3 + R); prism(rect(...p, [-Math.sin(a), Math.cos(a)], k, 0.26 + h * 0.3), y - 0.2, y + h * (0.75 + 0.35 * Math.sin(i * 3.1)), hex(c, 0.92 + 0.1 * Math.sin(i * 5)), { solid: h > 0.35 }); } }

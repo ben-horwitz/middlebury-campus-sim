@@ -61,6 +61,7 @@ async function main() {
   const credits = [...(data.credits || []), ...(horizon?.credit ? [horizon.credit] : [])];
   for (const c of [...credits, 'Lettering: National Park typeface (SIL Open Font License)', 'Built on the Stanford Simulator campus toolkit and three.js (MIT)']) if (!c.includes('OpenStreetMap')) { const li = document.createElement('li'); li.textContent = c; $('credit-more').firstChild.append(li); } // the OSM credit is always in the HTML
   for (const b of document.querySelectorAll('[data-drop]')) b.addEventListener('click', () => { const el = $(b.dataset.drop); el.hidden = !el.hidden; b.setAttribute('aria-expanded', String(!el.hidden)); });
+  addEventListener('pointerdown', e => { for (const b of document.querySelectorAll('[data-drop][aria-expanded=true]')) if (!b.parentElement.contains(e.target)) b.click(); }); // tap anywhere else to close
   const slow = setTimeout(() => bar(0.6, 'Still building: big campuses take a while'), 12000);
 
   const renderer = new THREE.WebGLRenderer({ canvas, context: canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' }) }); // opaque: leaf edges use alpha for coverage only

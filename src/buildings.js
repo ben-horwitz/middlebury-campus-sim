@@ -387,8 +387,8 @@ export function buildBuildings(data, heightAt, skip = new Set(), extra) {
       for (const r of rings) walls(B, r, foot, eave, base, eave - base, wall, FACADE, style);
       if (!small) for (const r of rings) r.forEach((p, i) => { const q = r[(i + 1) % r.length], n = outward(p, q); if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 1.5 && (b.roof === 'hipped' || Math.abs(n[0] * box[2] + n[2] * box[3]) < 0.5)) slab(B, p, q, n, eave - 0.42, eave + 0.04, 0.3, cornice, base); });
       pitchedRoof(B, box, b.roof === 'gabled2' ? 'gabled' : b.roof, eave, rise, wall, roofCol, base, undefined, FACADE);
-      if (b.roof !== 'pyramidal' && b.roof !== 'hipped') for (let k = 0; k < 5; k++) { // the gable may run over a notch in the walls: solid there too, in five treads
-        const w = (box[5] / 2 + 0.4) * (k + 1) / 5, l = box[4] / 2 + 0.4, c = (s, t) => [box[0] + box[2] * s - box[3] * t, box[1] + box[3] * s + box[2] * t], h = eave + rise * (1 - w / (box[5] / 2 + 0.4));
+      if (b.roof !== 'pyramidal') for (let k = 0; k < 5; k++) { // the roof may run over a notch in the walls: solid there too, in five treads
+        const w = (box[5] / 2 + 0.4) * (k + 1) / 5, l = box[4] / 2 + 0.4 - (b.roof === 'hipped' ? box[5] / 2 + 0.4 - w : 0), c = (s, t) => [box[0] + box[2] * s - box[3] * t, box[1] + box[3] * s + box[2] * t], h = eave + rise * (1 - w / (box[5] / 2 + 0.4));
         const r = [c(-l, -w), c(l, -w), c(l, w), c(-l, w)]; B.solid(area(r) < 0 ? r.reverse() : r, eave - 0.1, h + 0.1); }
     } else if (area(outer) > 80) { // flat roof with a 0.7 m parapet
       const par = top + 0.7, trim = rgb(palette.trim), ins = rings.map(r => inset(r, 0.3));

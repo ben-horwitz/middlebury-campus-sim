@@ -57,9 +57,23 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
   function face() { player.look(Math.atan2(-(target()[0] - p.x), -(target()[1] - p.z)), -0.10); }
   function target() { // the next bend of the hole while the green is out of reach
     if (gap() < 225 * YD || spot.line.length < 3) return spot.pin; let best = spot.pin; for (let i = 1; i < spot.line.length - 1; i++) { const d = far(spot.line[i], [p.x, p.z]); if (d > 90 && far(spot.line[i], spot.pin) < gap() - 40) { best = spot.line[i]; break; } } return best; }
-  function pick() { const l = lie(p.x, p.z), d = gap() / YD; if (l === 'green') return PUTTER; if (d < 30) return PUTTER - 1; let c = 0; for (let i = 0; i < PUTTER - 1; i++) if (CLUBS[i][1] * LIE[l][4] >= d * 0.96) c = i; return Math.max(c, l === 'tee' || strokes === 0 ? 0 : 1); }
+  // How far a swing would really send it on this ground, rolling out included; trees, water and wind are left to the player.
+  function ghost(c, f, d) {
+    const h = 1 / 50, full = CLUBS[c][1] * YD * (c === PUTTER || !strokes ? 1 : LIE[lie(p.x, p.z)][4]), t = CLUBS[c][2] * Math.PI / 180; let x = 0, y = p.y, vx, vy = 0, air = c !== PUTTER, l = LIE.green, k = 0; const at = s => floor(p.x + d[0] * s, p.z + d[1] * s), ground_ = () => LIE[lie(p.x + d[0] * x, p.z + d[1] * x)];
+    if (air) { const q = Math.sqrt(full * f * G / Math.sin(2 * t)); vx = q * Math.cos(t); vy = q * Math.sin(t); y += 0.05; } else { vx = Math.sqrt(2 * LIE.green[3] * full * f); l = ground_(); }
+    for (let n = 0; n < 1500; n++) {
+      if (air) { vy -= G * h; x += vx * h; y += vy * h; const g = at(x); if (y <= g) { y = g; l = ground_(); const a = at(x + 0.5) - at(x - 0.5), m = Math.hypot(a, 1), nx = -a / m, ny = 1 / m, q = vx * nx + vy * ny, r = l[2] * (1 - CLUBS[c][2] / 130), b = -q * l[1]; vx = (vx - q * nx) * r + b * nx; vy = (vy - q * ny) * l[2] + b * ny; if (b < 0.9) air = false; } }
+      else { const a = at(x + 0.5) - at(x - 0.5); if (vx < 0.06) break; if (++k % 10 === 0) l = ground_(); vx = Math.max(0, vx - l[3] * h) - a * G * 0.7 * h; x += vx * h; }
+    }
+    return x;
+  }
+  function pick() { const l = lie(p.x, p.z), d = gap(); if (l === 'green') return PUTTER; const u = [(spot.pin[0] - p.x) / d, (spot.pin[1] - p.z) / d]; for (let c = PUTTER - 1; c > 0; c--) if (ghost(c, 0.98, u) >= d) return c; return l === 'tee' || strokes === 0 ? 0 : 1; }
   const reach = () => club === PUTTER ? CLUBS[club][1] * YD : CLUBS[club][1] * YD * (strokes ? LIE[lie(p.x, p.z)][4] : 1);
-  function need() { const d = gap(); if (club !== PUTTER) return d / reach(); const a = LIE.green[3], rise = floor(...spot.pin) - floor(p.x, p.z), v2 = 2 * (a * (d + 0.35) + G * 0.7 * rise); return Math.max(0.02, v2 / (2 * a * reach())); }
+  let asked = '', answer = 1;
+  function need() { // the power that would stop it by the pin; more than 1 when it is out of reach
+    const key = `${club},${strokes},${p.x.toFixed(2)},${p.z.toFixed(2)},${Math.round(st.camYaw * 25)}`; if (key === asked) return answer; asked = key;
+    const d = gap() + (club === PUTTER ? 0.35 : 0), u = aim(); if (ghost(club, 1, u) < d) return answer = Math.max(1.01, d / reach()); let a = 0, b = 1; for (let i = 0; i < 9; i++) { const m = (a + b) / 2; if (ghost(club, m, u) < d) a = m; else b = m; } return answer = b;
+  }
 
   function setUp(i) { // stand on the tee
     hole = (i + 18) % 18; spot = layout(hole, tee); strokes = 0; before = null; p.set(spot.tee[0], floor(...spot.tee), spot.tee[1]); const a = Math.random() * 6.283, w = Math.random() * 5; wind = [Math.cos(a) * w, Math.sin(a) * w];
@@ -72,7 +86,7 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
     const l = strokes ? lie(p.x, p.z) : 'tee', [name, c] = CLUBS[club], d = gap(), up = floor(...spot.pin) - p.y;
     $('#g-hole').textContent = `Hole ${hole + 1}`; $('#g-info').textContent = `Par ${card.par[hole]} · ${card.tees[tee][hole]} yd · Handicap ${card.hcp[hole]}`; $('#g-tees').value = tee;
     $('#g-dist').innerHTML = `<b>${d < 25 ? `${Math.round(d * 3.281)} ft` : `${yards(d)} yd`}</b> to the pin${Math.abs(up) > 1 ? `, ${Math.abs(Math.round(up * 3.281))} ft ${up > 0 ? 'up' : 'down'}` : ''}<br>${LIE[l][0]} · stroke ${strokes + 1} · wind ${Math.round(Math.hypot(...wind) * 2.237)} mph <span id="g-wind">↑</span>`;
-    $('#g-club').textContent = club === PUTTER ? name : `${name} · ${Math.round(c * (strokes ? LIE[l][4] : 1))} yd`; const n = need(), m = $('#g-meter u'); m.hidden = n > 1; m.style.left = `${Math.min(1, n) * 100}%`;
+    $('#g-club').textContent = club === PUTTER ? name : `${name} · ${Math.round(c * (strokes ? LIE[l][4] : 1))} yd`; 
   }
 
   function strike() {
@@ -99,7 +113,7 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
     if (y - p.y > 3) p.y = y;
     const B = data.terrain; if (p.x < player.bound[0] + 12 || p.x > player.bound[2] - 12 || p.z < player.bound[1] + 12 || p.z > player.bound[3] - 12) return penalty('Off the map'); if (B && p.y - floor(p.x, p.z) < 0.1 && wet()) return penalty('In the water');
   }
-  function penalty(why) { strokes++; p.copy(before); say(`${why}. One stroke, and play it again from there.`); mode = 'rest'; wait = 1.2; }
+  function penalty(why) { strokes++; p.copy(before); say(`${why}. One stroke, and play it again from there.`); mode = 'rest'; wait = 1.2; if (strokes >= card.par[hole] + 7) finish(); }
   function rest() { p.y = floor(p.x, p.z); mode = 'rest'; wait = 0.9; const l = lie(p.x, p.z); say(l === 'green' ? `On the green, ${Math.round(gap() * 3.281)} ft left.` : `${LIE[l][0]}. ${yards(gap())} yd left.`); if (strokes >= card.par[hole] + 7) { say('Picked up.'); finish(); } }
   function inTheHole() { const d = strokes - card.par[hole]; p.set(spot.pin[0], floor(...spot.pin) - 0.03, spot.pin[1]); say(strokes === 1 ? 'Hole in one!' : `${TERM[d + 3] || `${d} over`}${d <= 0 ? '!' : '.'} ${strokes} on a par ${card.par[hole]}.`); finish(); }
   function finish() { mode = 'done'; kept.score[hole] = strokes; save(); box.classList.remove('flying'); box.classList.add('done'); $('[data-g=next]').textContent = hole === 17 ? 'See the card' : 'Next hole'; }
@@ -153,6 +167,7 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
     const showing = mode === 'aim', R = reach() * (held >= 0 ? power : Math.min(1, need())), t = CLUBS[club][2] * Math.PI / 180; ring.visible = showing; path.forEach((m, i) => { const s = (i + 1) / path.length * R, x = p.x + u[0] * s, z = p.z + u[1] * s, y = club === PUTTER ? floor(x, z) + 0.02 : Math.max(floor(x, z) + 0.05, p.y + s * Math.tan(t) * (1 - s / Math.max(R, 0.1))); m.visible = showing && R > 0.5; m.position.set(x, y, z); m.scale.setScalar(Math.max(club === PUTTER ? 0.35 : 0.6, Math.hypot(x - camera.position.x, z - camera.position.z) * 0.035)); });
     if (showing) { const x = p.x + u[0] * R, z = p.z + u[1] * R; ring.position.set(x, floor(x, z) + 0.08 + snowy, z); ring.scale.setScalar(club === PUTTER ? 0.2 : Math.max(1.2, R * 0.022)); }
     $('#g-meter i').style.width = `${power * 100}%`; const w = $('#g-wind'); if (w) w.style.transform = `rotate(${Math.atan2(wind[0], -wind[1]) + st.camYaw}rad)`;
+    { const n = mode === 'aim' ? need() : 2, m = $('#g-meter u'); m.hidden = n > 1; m.style.left = `${Math.min(1, n) * 100}%`; } // the mark to stop at
     if ((mapAt += dt) > (moving || held >= 0 ? 0.15 : 0.2)) { mapAt = 0; map(); }
   }
   return { get on() { return mode !== 'off'; }, get state() { return { hole, mode, strokes, club, p: p.toArray(), pin: spot?.pin, gap: spot && gap(), need: spot && need(), score: kept.score }; }, start, stop, update, press, release: let_, setPower(f) { held = 0; power = f; let_(); }, setUp, layout, lie };

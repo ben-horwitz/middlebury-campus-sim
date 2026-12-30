@@ -15,12 +15,13 @@ python3 tools/serve.py 5390     # then open http://127.0.0.1:5390/
 
 Click and move the mouse to look (or drag), WASD or arrows to walk, Shift to run, Space to jump. Press F to fly: Space goes up, C
 goes down, the mouse wheel sets the speed, and F again lands. Look at a building
-to see its name. P swaps the panther for a football player on a scooter (or `?as=rider`).
+to see its name. P swaps the panther for a football player on an electric scooter (or `?as=rider`). The signpost lists places:
+click a blade to go there. G starts a round of golf.
 
 On a phone or tablet: the left side of the screen is a stick (push it to the rim to run), the right side looks around, and
 the buttons jump and fly. Phones get lighter graphics (`src/quality.js`; `?lite=0` or `?lite=1` overrides).
 
-Two seasons: the Fall and Winter buttons, or keys 1 and 2, or `?season=winter` in the address. In winter, N (or the
+Two seasons: it opens in winter; the Winter and Fall buttons, keys 2 and 1, or `?season=fall` in the address switch. In winter, N (or the
 button) cycles light snow, heavy snow and clear. Any static file host works for publishing. On GitHub: Settings > Pages >
 Deploy from a branch > `main`, `/ (root)`.
 
@@ -33,7 +34,8 @@ python3 tools/bake_lidar.py --name middlebury
 python3 tools/bake_ortho.py --name middlebury
 python3 tools/bake_trees.py --name middlebury
 python3 tools/bake_horizon.py --name middlebury
-python3 tools/bake_roofs.py --name middlebury     # last; needs shapely
+python3 tools/bake_roofs.py --name middlebury     # needs shapely
+python3 tools/extend_campus.py --help             # last: grows the map to the Knoll and the golf course
 ```
 
 The first command makes the map with estimated building heights. The second replaces the estimates with measurements
@@ -63,6 +65,18 @@ Building names are as mapped in OpenStreetMap, so Mead Chapel appears as "Middle
 - **Beyond the map** (`src/wilds.js`): trees past the mapped square, out to about 3.5 km. Where they stand is made up from
   noise and the shape of the land, not from a survey.
 
+## Golf
+
+`src/golf.js` plays the 18 holes of the Ralph Myhre course. Fairways, greens, tees, bunkers and hole lines are
+OpenStreetMap's; pars, handicaps and the yardages for four sets of tees are the published scorecard's
+(`data/middlebury-golf.json`); the ground is the laser scan's. You start from the mapped tee nearest the yardage you
+choose, so a hole can play a little shorter than its card. The course opens in fall. Scores stay in your browser.
+
+## Restaurants
+
+`src/shops.js` hangs the signs listed under `shops` in `data/middlebury-style.json`. Names and addresses are
+OpenStreetMap's. Sign colours, lettering, awnings and doors are made up, not copied from photos.
+
 ## Materials
 
 `tools/bake_ortho.py --name middlebury` (after `tools/bake_lidar.py`) measures every roof's colour, and the hard courts,
@@ -83,6 +97,8 @@ included in this project.
   (https://registry.opendata.aws/usgs-lidar/).
 - **Tree species**: Middlebury College campus tree map (https://sites.middlebury.edu/middland/campus-tree-map/).
 - **Distant terrain**: Terrain Tiles on AWS (https://registry.opendata.aws/terrain-tiles/).
+- **Golf scorecard**: https://www.golfpass.com/travel-advisor/courses/12899-ralph-myhre-golf-course
+- **Lettering**: National Park typeface, SIL Open Font License, in `vendor/national-park/`.
 - **three.js** 0.170.0: MIT, vendored in `vendor/three/`.
 
 ## Buildings up close
