@@ -327,7 +327,7 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     const plain = small && !b.style?.name && !own.parts && !own.deco, shell = plain && !b.boxes && !b.faces && b.roof && rings.length === 1 ? obb(outer) : null; let homely = b.boxes;
     if (shell && area(outer) / shell[6] > 0.72) { const t = b.roof === 'gabled2', e = b.eave !== undefined ? Math.max(base + 1.5, Math.min(b.eave, top - 0.3)) : top - Math.min(shell[5] / 2 * 0.7, H * 0.45);
       homely = [t ? [shell[0], shell[1], -shell[3], shell[2], shell[5], shell[4], e, top, false] : [...shell.slice(0, 6), e, top, b.roof !== 'gabled']]; }
-    if (own.deco) decorate(B, own.deco, rings, base, wall, roofCol, rgb, style, FACADE);
+    if (own.deco) decorate(B, own.deco, rings, base, wall, roofCol, rgb, style, FACADE, own.parts?.filter(p => p.y[0] < base + 2 && (p.box || p.poly) && p.mat !== 'glass').map(p => ({ ring: outlines([p], base)[0][0], top: p.plane ? 1e9 : p.y[1] })).map(s => (area(s.ring) < 0 ? { ...s, ring: [...s.ring].reverse() } : s)));
     else if (plain && homely) decorate(B, homes({ ...b, boxes: homely }, base, style), rings, base, wall, roofCol, rgb, style, FACADE);
     if (!own.parts && b.boxes) { // a house: a few wings, each with its own plain roof
       const boxes = b.boxes.map(([x, z, ux, uz, l, w, e, r, hip]) => ({ box: [x, z, ux, uz, l, w], y: [foot, Math.max(e, base + 1.8)], ridge: Math.max(r, base + 2.1), shape: hip ? 'hipped' : 'gabled', win: 1 }));

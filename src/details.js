@@ -15,9 +15,10 @@ import { palette } from './look.js';
 
 const col = (rgb, c, k = 1) => rgb(c || palette.trim, k);
 
-export function decorate(B, list, rings, base, wall, roof, rgb, style, kind) {
+export function decorate(B, list, rings, base, wall, roof, rgb, style, kind, shells) {
   const ring = rings[0], N = 2; // kind 2: plain, weathered
-  const edges = ring.map((a, i) => { const b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6; return { a, b, L, r: [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n: [(b[1] - a[1]) / L, -(b[0] - a[0]) / L] }; });
+  const sides = ring => ring.map((a, i) => { const b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6; return { a, b, L, r: [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n: [(b[1] - a[1]) / L, -(b[0] - a[0]) / L] }; }).map((e, i, all) => Object.assign(e, { prev: all[(i + all.length - 1) % all.length] }));
+  const edges = sides(ring), around = y => shells ? shells.filter(s => s.top > base + y).flatMap(s => sides(s.ring)) : edges; // bands and quoins follow the walls as drawn, not the map's outline
   const facing = (deg, i = 0) => { const t = deg * Math.PI / 180, q = [Math.sin(t), -Math.cos(t)]; const e = edges.filter(e => e.n[0] * q[0] + e.n[1] * q[1] > 0.93).sort((x, y) => y.L - x.L); return e[Math.min(i, e.length - 1)]; };
   // a frame: s along the wall, y up, d out of it
   const frame = (o, r, n) => {
@@ -91,11 +92,12 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind) {
       if (o.cap === 'dome') { for (let i = 0; i < 6; i++) { const p = i / 6 * Math.PI / 2, q = (i + 1) / 6 * Math.PI / 2; F.round(0, 0, R * Math.cos(p), R * Math.cos(q) + 0.02, y + H * Math.sin(p), y + H * Math.sin(q), cc, Math.max(n, 12), 0.5); } } else F.round(0, 0, R, 0.05, y, y + H, cc, n, 0.5);
       F.round(0, 0, 0.05, 0.03, y + H, y + H + (o.pole ?? 1.2), DARK, 5); if (o.pole !== 0) F.box(-0.35, 0.35, y + H + 0.75, y + H + 0.82, -0.03, 0.03, DARK);
     },
-    band(o) { for (const e of edges) if (e.L > 0.4) { const F = frame(e.a, e.r, e.n), d = o.out || 0.09; F.box(-d, e.L + d, o.y, o.y + (o.h || 0.28), -0.1, d, o.col ? rgb(o.col) : T); } },
-    quoins(o) { const c = o.col ? rgb(o.col) : T, [y0, y1] = o.y; edges.forEach((e, i) => { const p = edges[(i + edges.length - 1) % edges.length]; if (e.L < 1.6 || p.L < 1.6 || p.n[0] * e.r[0] + p.n[1] * e.r[1] > -0.6) return; const A = frame(e.a, e.r, e.n), P = frame(p.b, p.r, p.n);
+    band(o) { for (const e of around(o.y)) if (e.L > 0.4) { const F = frame(e.a, e.r, e.n), d = o.out || 0.09; F.box(-d, e.L + d, o.y, o.y + (o.h || 0.28), -0.1, d, o.col ? rgb(o.col) : T); } },
+    quoins(o) { const c = o.col ? rgb(o.col) : T, [y0, y1] = o.y; around(y1).forEach(e => { const p = e.prev; if (e.L < 1.6 || p.L < 1.6 || p.n[0] * e.r[0] + p.n[1] * e.r[1] > -0.6) return; const A = frame(e.a, e.r, e.n), P = frame(p.b, p.r, p.n);
       for (let k = 0; y0 + k * 0.46 < y1; k++) { const y = y0 + k * 0.46, l = k % 2 ? 0.8 : 0.5, m = 1.3 - l; A.box(-0.04, l, y, y + 0.43, -0.2, 0.045, c); P.box(-m, 0.04, y, y + 0.43, -0.2, 0.045, c); } }); },
     bracket(o, F) { const { w, h, y, d } = o; F.box(-w / 2, w / 2, y - h * 0.4, y, 0, d, T); F.box(-w / 2, w / 2, y - h, y - h * 0.4, 0, d * 0.45, T); }, // under a deep eave
-    pane(o, F) { const { w, h, y } = o; F.box(-w / 2 - 0.1, w / 2 + 0.1, y - 0.1, y + h + 0.1, 0, 0.06, T); F.glass(0, w, y, h, 0.075, 3); }, // one window with its frame
+    pane(o, F) { const { w, h, y } = o, d = o.d || 0; F.box(-w / 2 - 0.1, w / 2 + 0.1, y - 0.1, y + h + 0.1, d, d + 0.06, o.col ? rgb(o.col) : T); F.glass(0, w, y, h, d + 0.075, o.type ?? 3); }, // one window with its frame
+    box(o, F) { const { w, y, d = 0.3 } = o; F.box(-w / 2, w / 2, y[0], y[1], o.d0 || 0, d, rgb(o.col), o.mat ?? N); }, // a plain block on the wall: a pier, a panel, a frame
     garage(o, F) { const W = 2.6, c = T.map(v => v * 0.9); for (let i = 0; i < o.n; i++) { const s = (i - (o.n - 1) / 2) * (W + 0.45); F.box(s - W / 2 - 0.14, s + W / 2 + 0.14, o.y, o.y + 2.3, 0, 0.05, T); for (let k = 0; k < 4; k++) F.box(s - W / 2, s + W / 2, o.y + 0.02 + k * 0.54, o.y + 0.52 + k * 0.54, 0, 0.085, c); } },
     porch(o, F) { // a verandah: posts, a rail and a shed roof
       const { w, h = 2.6, y = 0.5, d = 2.4 } = o, n = o.n || Math.max(2, Math.round(w / 2.6)); F.box(-w / 2, w / 2, -0.4, y, 0, d, STEP); for (let i = 0; i < n; i++) { const s = -w / 2 + 0.15 + (w - 0.3) * i / (n - 1); F.box(s - 0.1, s + 0.1, y, y + h, d - 0.3, d - 0.1, T); F.block(s - 0.1, s + 0.1, y, y + h, d - 0.3, d - 0.1); }

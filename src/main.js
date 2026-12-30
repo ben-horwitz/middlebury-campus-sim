@@ -50,7 +50,7 @@ async function main() {
   bar(0.02, `Loading ${name}`);
   const optional = f => fetch(`data/${encodeURIComponent(name)}-${f}.json`).then(r => (r.ok ? r.json() : null)).catch(() => null);
   const [data, style, horizon] = await Promise.all([load(name), optional('style'), optional('horizon')]);
-  if (style) data.fields = style.fields;
+  if (style) { data.fields = style.fields; data.areas.push(...style.paving || []); }
   if (style) for (const b of data.buildings) { const { name: _, ...s } = style.buildings[b.id] || {}; b.style = s; if (s.towers) b.towers = s.towers; }
   const credits = [...(data.credits || []), ...(horizon?.credit ? [horizon.credit] : [])];
   $('credit-more').textContent = credits.filter(c => !c.includes('OpenStreetMap')).map(c => ` · ${c}`).join(''); // the OSM credit is always in the HTML

@@ -21,6 +21,11 @@ function paint(ctx, data, field, s, mask) {
       ctx.fillStyle = mask ? '#fff' : a.c || palette[k];
       ctx.beginPath(); a.rings.map(toPts).forEach(ring); ctx.fill('evenodd');
       if (!mask && k === 'pitch') markings(ctx, toPts(a.rings[0]), a, s, X, Z, data.fields || []);
+      if (!mask && a.strips) { // bands of paler stone, both ways: [colour, width, spacing, direction x, z]
+        const [c, w, step, ux, uz] = a.strips, r = toPts(a.rings[0]), m = r.reduce((t, p) => [t[0] + p[0] / r.length, t[1] + p[1] / r.length], [0, 0]); ctx.save(); ctx.clip(); ctx.strokeStyle = c; ctx.lineWidth = w * s;
+        for (const [dx, dz] of [[ux, uz], [-uz, ux]]) for (let q = -40; q <= 40; q += step) { const x = m[0] - dz * q, z = m[1] + dx * q; ctx.beginPath(); ctx.moveTo(X(x - dx * 60), Z(z - dz * 60)); ctx.lineTo(X(x + dx * 60), Z(z + dz * 60)); ctx.stroke(); }
+        ctx.restore();
+      }
     }
   }
   ctx.lineCap = ctx.lineJoin = 'round';
