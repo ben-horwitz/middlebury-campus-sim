@@ -64,6 +64,11 @@ async function main() {
   for (const c of [...credits, 'Lettering: National Park typeface (SIL Open Font License)', 'Built on the Stanford Simulator campus toolkit and three.js (MIT)']) if (!c.includes('OpenStreetMap')) { const li = document.createElement('li'); li.textContent = c; $('credit-more').firstChild.append(li); } // the OSM credit is always in the HTML
   for (const b of document.querySelectorAll('[data-drop]')) b.addEventListener('click', () => { const el = $(b.dataset.drop); el.hidden = !el.hidden; b.setAttribute('aria-expanded', String(!el.hidden)); });
   addEventListener('pointerdown', e => { for (const b of document.querySelectorAll('[data-drop][aria-expanded=true]')) if (!b.parentElement.contains(e.target)) b.click(); }); // tap anywhere else to close
+  if (card?.links && data.golf) { // the golf course's own ground, in more detail
+    const [bin, img] = await Promise.all([fetch(`data/${encodeURIComponent(name)}-links.bin`).then(r => r.ok ? r.arrayBuffer() : null), new THREE.ImageLoader().loadAsync(`data/${encodeURIComponent(name)}-links.jpg`)]).catch(() => []);
+    if (bin && img) { const L = card.links, q = new Int16Array(bin), h = new Float32Array(L.nx * L.nz); for (let j = 0; j < L.nz; j++) for (let i = 0, t = 0; i < L.nx; i++) h[j * L.nx + i] = (t += q[j * L.nx + i]) / 100; data.links = { ...L, h, img }; }
+    for (const p of card.pads || []) data.golf.tee.push({ r: [p] });
+  }
   const slow = setTimeout(() => bar(0.6, 'Still building: big campuses take a while'), 12000);
 
   const renderer = new THREE.WebGLRenderer({ canvas, context: canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' }) }); // opaque: leaf edges use alpha for coverage only
@@ -71,7 +76,7 @@ async function main() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
 
   bar(0.45, 'Buildings'); await tick();
-  if (data.stadium) lowerGround(data.terrain); const field = makeHeightField(data.terrain), { heightAt } = field, box = [field.x0, field.z0, field.x0 + field.W, field.z0 + field.D];
+  if (data.stadium) lowerGround(data.terrain); const field = makeHeightField(data.terrain, data.links), { heightAt } = field, box = [field.x0, field.z0, field.x0 + field.W, field.z0 + field.D];
   const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS)), kit => buildStructures(data, heightAt, kit));
   const landmarks = buildLandmarks(buildings.records, heightAt);
 
@@ -79,6 +84,7 @@ async function main() {
   await Promise.race([document.fonts.load('750 80px "National Park"'), new Promise(r => setTimeout(r, 2500))]).catch(() => {}); // the shop boards and the football field are lettered with it
   let pts = [];
   const ground = paintGround(data, field, renderer, (...a) => { pts = placeTrees(data, buildings, { blocked: treeMask(data, field) }); paintLitter(pts)(...a); });
+  if (data.links) { const t = new THREE.Texture(data.links.img); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; ground.rough = t; }
   const past = horizon && horizonHeight(horizon), terrain = buildTerrain(field, ground, past), layer = buildLayer(data, field, renderer), grass = buildGrass();
 
   bar(0.75, 'Growing trees'); await tick();

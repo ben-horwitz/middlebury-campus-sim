@@ -84,10 +84,16 @@ There is no road to it and no clock or score. The football player skis; the pant
 
 ## Golf
 
-`src/golf.js` plays the 18 holes of the Ralph Myhre course. Fairways, greens, tees, bunkers and hole lines are
-OpenStreetMap's; pars, handicaps and the yardages for four sets of tees are the published scorecard's
-(`data/middlebury-golf.json`); the ground is the laser scan's. You start from the mapped tee nearest the yardage you
-choose, so a hole can play a little shorter than its card. The course opens in fall. Scores stay in your browser.
+`src/golf.js` plays the 18 holes of the Ralph Myhre course, from the Blue tees unless you change them. Fairways, greens,
+bunkers and hole lines are OpenStreetMap's; pars, handicaps and yardages are the published scorecard's. Each tee is the
+mapped one whose distance agrees with the card; where the map has none, a mown pad is added at the card's distance (an
+estimate). `tools/bake_golf.py` works those out, and makes the course's ground (2 m grid from the laser scan) and the
+colour of its rough (from the state's aerial) as `data/middlebury-links.*`. Bunkers the scan shows as shallow are cut to
+40 cm.
+
+`src/flight.js` has the physics: drag, lift from backspin, curve, bounce, roll and lies. Club distances, turf speeds and
+the size of a miss are estimates. Hold for power, then tap as the marker crosses the line. On the green, beads run
+downhill over a grid that goes from blue (level) to red (steep). Scores stay in your browser.
 
 ## Shops and restaurants
 

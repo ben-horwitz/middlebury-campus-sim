@@ -10,16 +10,20 @@ import { Q } from './quality.js';
 import { toPts, closest } from './geom.js';
 
 const C = { asphalt: '#6b6c6e', lot: '#747577', concrete: '#c9c6bf', kerb: '#b9b7b1', gravel: '#b3a993', dirt: '#8a7558', grass: '#5f6c36', brick: '#9a6a56', wood: '#8d7a62', yellow: '#c9971c', white: '#eeeeea',
-  rough: '#5f7a2e', fairway: '#647f36', tee: '#6c883b', green: '#76954a', fringe: '#66823a', sand: '#d8ccae' };
+  lip: '#46592a', first: '#5b7631', fairway: '#6d8d3b', tee: '#769843', green: '#7ea551', fringe: '#64873a', sand: '#e6dab9' };
 const MAJOR = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified']), LINED = new Set(['trunk', 'primary', 'secondary', 'tertiary']);
 export const layerUniforms = { uFar: { value: null }, uClose: { value: null }, uWin: { value: new THREE.Vector4(0, 0, 1, 0) } };
 
+// an outline moved outwards by d
+export const grown = (r, d) => { const n = r.length, a = r.reduce((t, p, i) => { const q = r[(i + 1) % n]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) > 0 ? 1 : -1; return r.map((p, i) => { const b = r[(i + n - 1) % n], c = r[(i + 1) % n], x = c[0] - b[0], z = c[1] - b[1], l = Math.hypot(x, z) || 1; return [p[0] + a * z / l * d, p[1] - a * x / l * d]; }); };
+
+export const soft = (r, n = 2) => { for (; n > 0; n--) r = r.flatMap((p, i) => { const q = r[(i + 1) % r.length]; return [[p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]]; }); return r; }; // no corners on a mown edge
 export function buildLayer(data, field, renderer) {
   const P = [], K = [], A = [], col = new THREE.Color(); // position x, z; colour and alpha; along, across, half width, kind
   const tone = (hex, a = 1) => { col.set(hex); return [Math.sqrt(col.r), Math.sqrt(col.g), Math.sqrt(col.b), a]; };
   const tri = (a, b, c, k, u = NONE, v = NONE, w = NONE) => { P.push(a[0], a[1], b[0], b[1], c[0], c[1]); K.push(...k, ...k, ...k); A.push(...u, ...v, ...w); };
-  function fill(rings, hex, alpha = 1, kind = 0) {
-    const V = r => r.map(p => new THREE.Vector2(p[0], p[1])), outer = V(rings[0]), holes = rings.slice(1).map(V), all = [outer, ...holes].flat(), k = tone(hex, alpha), at = p => [p.x, p.y, 0, kind];
+  function fill(rings, hex, alpha = 1, kind = 0, way = 0) { // way: the direction it is mown in
+    const V = r => r.map(p => new THREE.Vector2(p[0], p[1])), outer = V(rings[0]), holes = rings.slice(1).map(V), all = [outer, ...holes].flat(), k = tone(hex, alpha), at = p => [p.x, p.y, way, kind];
     for (const f of THREE.ShapeUtils.triangulateShape(outer, holes)) tri(...f.map(i => [all[i].x, all[i].y]), k, ...f.map(i => at(all[i])));
   }
   // a line of a given width, `off` metres to its right, with joins that keep the width and round ends if asked
@@ -36,14 +40,15 @@ export function buildLayer(data, field, renderer) {
   const line = (pts, w, hex, alpha = 1) => strip(pts, w, hex, { round: false, alpha }), frame = f => ({ fill, strip, line, at: (p, q) => [f.at[0] + f.u[0] * p - f.u[1] * q, f.at[1] + f.u[1] * p + f.u[0] * q] });
 
   // ---- golf: fairways, tees, greens with their fringe, sand
-  const grown = (r, d) => { const n = r.length, a = r.reduce((t, p, i) => { const q = r[(i + 1) % n]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) > 0 ? 1 : -1; return r.map((p, i) => { const b = r[(i + n - 1) % n], c = r[(i + 1) % n], x = c[0] - b[0], z = c[1] - b[1], l = Math.hypot(x, z) || 1; return [p[0] + a * z / l * d, p[1] - a * x / l * d]; }); };
-  const soft = (r, n = 2) => { for (; n > 0; n--) r = r.flatMap((p, i) => { const q = r[(i + 1) % r.length]; return [[p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]]; }); return r; }; // no corners on a mown edge
   const g = data.golf;
   if (g) {
-    for (const f of g.fairway) fill(f.r.map(r => soft(toPts(r))), C.fairway, 0.5, 4);
-    for (const f of g.tee) fill([toPts(f.r[0])], C.tee, 0.5, 5);
-    for (const f of g.green) { const r = soft(toPts(f.r[0])); fill([grown(r, 2.2)], C.fringe, 0.5, 0); fill([r], C.green, 0.5, 5); }
-    for (const f of g.bunker) { const r = soft(toPts(f.r[0])); fill([grown(r, 0.35)], C.rough, 0.5, 0); fill([r], C.sand, 0.5, 6); }
+    const way = r => { const x = r.reduce((s, p) => s + p[0], 0) / r.length, z = r.reduce((s, p) => s + p[1], 0) / r.length; let best = 1e18, a = 0; for (const h of g.holes) { const q = toPts(h.p); for (let i = 0; i + 1 < q.length; i++) { const d = closest(x, z, ...q[i], ...q[i + 1])[2]; if (d < best) { best = d; a = Math.atan2(q[i + 1][1] - q[i][1], q[i + 1][0] - q[i][0]); } } } return a; }; // stripes run the way the hole does
+    for (const f of g.fairway) fill([grown(soft(toPts(f.r[0])), 3)], C.first, 0.5, 0);
+    for (const f of g.green) fill([grown(soft(toPts(f.r[0])), 5)], C.first, 0.5, 0);
+    for (const f of g.fairway) { const r = f.r.map(r => soft(toPts(r))); fill(r, C.fairway, 0.5, 4, way(r[0])); }
+    for (const f of g.tee) { const r = toPts(f.r[0]); fill([grown(r, 1.6)], C.first, 0.5, 0); fill([r], C.tee, 0.5, 5, way(r)); }
+    for (const f of g.green) { const r = soft(toPts(f.r[0])); fill([grown(r, 1.8)], C.fringe, 0.5, 0); fill([r], C.green, 0.5, 5, way(r) + 0.6); }
+    for (const f of g.bunker) { const r = soft(toPts(f.r[0])); fill([grown(r, 0.55)], C.lip, 0.5, 0); fill([r], C.sand, 0.5, 6); fill([r, grown(r, -0.45).reverse()], '#c3b48e', 0.5, 6); }
   }
   for (const b of data.beds || []) fill([toPts(b.r)], b.c, b.hard ? 1 : 0.5, b.kind ?? 7);
 
@@ -101,8 +106,8 @@ export function buildLayer(data, field, renderer) {
           c *= 1.0 - 0.34 * max(groove(vRoad.x, 1.55, 0.022, px), wide * groove(vRoad.y, 1.6, 0.022, px)); c *= 1.0 - 0.10 * (1.0 - smoothstep(0.03, 0.03 + px, side));
         } else if (kind == 2) { c *= 1.0 - 0.05 * smoothstep(0.35, 0.0, abs(abs(vRoad.y) - vRoad.z * 0.5) - 0.35); c *= 0.97 + 0.05 * hash(vec2(floor(vRoad.x / 23.0), vRoad.z)); // darker where the wheels run
         } else if (kind == 3) { if (fract(vRoad.x / 1.1) > 0.52) discard;                     // zebra bars
-        } else if (kind == 4) { c *= 0.965 + 0.07 * step(0.5, fract((vP.x * 0.8 + vP.y * 0.6) / 9.0));   // mowing stripes
-        } else if (kind == 5) { c *= 0.98 + 0.04 * step(0.5, fract((vP.x * 0.6 - vP.y * 0.8) / 2.2));
+        } else if (kind == 4) { float s = cos(vRoad.z), t = sin(vRoad.z), q = fract((vP.y * s - vP.x * t) / 9.0), w = min(0.25, px / 9.0); c *= 0.955 + 0.085 * smoothstep(0.5 - w, 0.5 + w, q) * smoothstep(1.0, 1.0 - 2.0 * w, q) + 0.025 * step(0.5, fract((vP.x * s + vP.y * t) / 13.0)); // mown up and back, and lightly across
+        } else if (kind == 5) { float s = cos(vRoad.z), t = sin(vRoad.z); c *= 0.97 + 0.035 * step(0.5, fract((vP.y * s - vP.x * t) / 2.4)) + 0.02 * step(0.5, fract((vP.x * s + vP.y * t) / 2.4)); // greens and tees: narrow, both ways
         } else if (kind == 6) { c *= 0.97 + 0.04 * sin((vP.x + 0.4 * sin(vP.y * 2.0)) * 14.0) * step(px, 0.2);   // raked sand
         } else if (kind == 9) { c *= 0.94 + 0.10 * hash(floor(vP * 26.0)) * step(px, 0.03) + 0.04 * hash(vec2(floor(vRoad.x), 3.0));      // rubber granules
         } else if (kind == 8) { c *= 1.0 - 0.30 * max(groove(vP.x * 0.985 + vP.y * 0.173, 1.5, 0.022, px), groove(vP.y * 0.985 - vP.x * 0.173, 1.5, 0.022, px)); } // paving slabs
