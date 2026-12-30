@@ -6,11 +6,11 @@ import { inside, closest, Grid } from './geom.js';
 const CELL = 0.5, AROUND = [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]];
 
 // Heights of the drawn roof over a building, on a 0.5 m grid. tris: flat [x, y, z, ...]; from, to: which numbers
-export function roofMap(P, from, to, [x0, z0, x1, z1], fallback) {
+export function roofMap(P, from, to, [x0, z0, x1, z1], fallback, least = -1e9) { // least: anything lower is a doorstep, not a roof
   const w = Math.ceil((x1 - x0) / CELL) + 2, d = Math.ceil((z1 - z0) / CELL) + 2, H = new Float32Array(w * d).fill(-1e9);
   for (let t = from; t < to; t += 9) {
     const ax = P[t] - x0, ay = P[t + 1], az = P[t + 2] - z0, bx = P[t + 3] - x0, by = P[t + 4], bz = P[t + 5] - z0, cx = P[t + 6] - x0, cy = P[t + 7], cz = P[t + 8] - z0;
-    const D = (bx - ax) * (cz - az) - (cx - ax) * (bz - az); if (Math.abs(D) < 1e-3) continue; // a wall
+    const D = (bx - ax) * (cz - az) - (cx - ax) * (bz - az); if (Math.abs(D) < 1e-3 || Math.max(ay, by, cy) < least) continue; // a wall
     const i0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx) / CELL)), i1 = Math.min(w - 1, Math.floor(Math.max(ax, bx, cx) / CELL)), j0 = Math.max(0, Math.ceil(Math.min(az, bz, cz) / CELL)), j1 = Math.min(d - 1, Math.floor(Math.max(az, bz, cz) / CELL));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const px = i * CELL - ax, pz = j * CELL - az, u = (px * (cz - az) - (cx - ax) * pz) / D, v = ((bx - ax) * pz - px * (bz - az)) / D;

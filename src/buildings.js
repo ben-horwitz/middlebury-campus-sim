@@ -324,7 +324,7 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     const key = `${Math.floor((x0 + x1) / 2 / CHUNK)},${Math.floor((z0 + z1) / 2 / CHUNK)}`;
     if (!chunks.has(key)) chunks.set(key, new Batch());
     const B = chunks.get(key), j = hash(b.id);
-    drawn.push([B, B.P.length, rec, b.style?.parts ? outlines(b.style.parts, base) : b.boxes ? [rings, ...outlines(b.boxes.map(q => ({ box: q, y: [base, q[6]] })), base)] : [rings, ...outlines(b.style?.add || [], base)]]); B.solid = (ring, y0, y1) => solids.add([ring], y0, y1);
+    drawn.push([B, B.P.length, rec, b.style?.parts ? outlines(b.style.parts, base) : b.boxes ? [rings, ...outlines(b.boxes.map(q => ({ box: q, y: [base, q[6]] })), base)] : [rings, ...outlines(b.style?.add || [], base)], b.style?.parts ? -1e9 : Math.min(base + 1.6, top - 0.5)]); B.solid = (ring, y0, y1) => solids.add([ring], y0, y1);
     // facade grammar: floor height from levels, window size and rhythm varied per building
     const small = SMALL.has(b.kind) || (b.h < 11 && area(outer) < 330) || (!b.style?.mat && !b.style?.parts && area(outer) < 700); // this town builds its houses in wood
     // material: the building's own entry, else clapboard for houses and limestone for everything larger
@@ -379,10 +379,10 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     }
   }
 
-  drawn.forEach(([B, from, rec, shapes], i) => { // solid up to the roof as drawn
+  drawn.forEach(([B, from, rec, shapes, low], i) => { // solid up to the roof as drawn
     let to = B.P.length; for (let k = i + 1; k < drawn.length; k++) if (drawn[k][0] === B) { to = drawn[k][1]; break; }
     const box = [...rec.box]; for (const [r] of shapes) for (const [x, z] of r) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], z); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], z); }
-    const map = roofMap(B.P, from, to, box, rec.top); for (const s of shapes) solids.add(s, -1e9, map);
+    const map = roofMap(B.P, from, to, box, rec.top, low); for (const s of shapes) solids.add(s, -1e9, map);
   });
 
   const material = buildingMaterial(), group = new THREE.Group();

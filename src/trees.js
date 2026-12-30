@@ -124,7 +124,7 @@ function broadleaf(s, seed) {
 function conifer(s, seed) {
   const { H, R } = s, col = new THREE.Color(s.bark).toArray(), pine = s.conifer === 'pine';
   const build = (step, per, sides, twigs, fat) => {
-    const r = rng(seed), M = new Mesh(), y0 = H * s.base, n = Math.round(s.whorls / step), rad = y => H * 0.0125 * (1 - y / H * 0.93) + 0.01;
+    const r = rng(seed), M = new Mesh(), y0 = H * s.base, n = Math.round(s.whorls / step), gap = (H * 0.985 - H * s.base) / n, rad = y => H * 0.0125 * (1 - y / H * 0.93) + 0.01;
     for (let i = 0; i < 6; i++) M.limb([0, i ? H * i / 6 : -0.4, 0], [0, H * (i + 1) / 6 * 0.985, 0], rad(H * i / 6), rad(H * (i + 1) / 6), sides, col);
     for (let i = 0; i < n; i++) { const t = (i + r() * 0.5) / n, y = y0 + (H * 0.985 - y0) * t, a0 = r() * 6.3; for (let k = 0; k < per; k++) {
       const a = a0 + (k + (r() - 0.5) * 0.7) / per * 6.283, L = R * s.wide(t) * (pine ? 0.45 + r() * 0.75 : 0.75 + r() * 0.4), drop = s.droop * (1 - t * 1.25) + (r() - 0.5) * 0.12, dir = norm([Math.cos(a), -drop, Math.sin(a)]), side = norm(cross(dir, [0, 1, 0])), up = cross(side, dir), foot = [0, y, 0]; if (up[1] < 0) up.forEach((v, q) => { up[q] = -v; });
@@ -137,12 +137,12 @@ function conifer(s, seed) {
         const roll = (r() - 0.5) * 0.5, sd = norm(side.map((v, q) => v * Math.cos(roll) + up[q] * Math.sin(roll))); M.card(foot.map((v, q) => v + dir[q] * L * 0.08), dir, sd, L * 0.98, L * 0.52, nrm(0), leaf(0.6));
         for (let j = 0; j < 5; j++) { const f = 0.22 + j * 0.16, h = j % 2 ? 1 : -1, d2 = norm(dir.map((v, q) => v * 0.9 + side[q] * h * (0.55 + r() * 0.5) + (q === 1 ? -0.1 - r() * 0.38 : 0))), tilt = (r() - 0.5) * 1.7, across = norm(cross(d2, [0, 1, 0])), over = cross(across, d2), w = L * (0.62 - 0.32 * f) * (0.85 + r() * 0.3);
           M.card(lerp(foot, tip, f), d2, norm(across.map((v, q) => v * Math.cos(tilt) + over[q] * Math.sin(tilt))), w, w * 0.62, nrm(h * 0.7), leaf(0.5 + 0.1 * j)); }
-      } else for (const b of twigs ? [-0.75, 0.1, 0.8] : [-0.6, 0.6]) { const sd = norm(side.map((v, q) => v * Math.cos(b) + up[q] * Math.sin(b))); M.card(foot.map((v, q) => v + dir[q] * L * 0.06), dir, sd, L * 1.05, Math.max(0.6, L * 0.85) * fat, nrm(b), leaf(0.75)); }
+      } else for (const b of twigs ? [-0.75, 0.1, 0.8] : [-0.6, 0.6]) { const sd = norm(side.map((v, q) => v * Math.cos(b) + up[q] * Math.sin(b))); M.card(foot.map((v, q) => v + dir[q] * L * 0.06), dir, sd, L * 1.05, Math.max(0.6, gap * 1.9, L * 0.85 * fat), nrm(b), leaf(0.75)); }
     } }
     for (let k = 0; k < 2; k++) M.card([0, H * 0.9, 0], [0, 1, 0], [Math.cos(k * 1.57), 0, Math.sin(k * 1.57)], H * 0.12, H * 0.055, [0, 1, 0], [0.8, r(), CARD[s.card[0]]]);
     return M.geometry();
   };
-  return [build(1, s.per, 8, true, 1), build(1.7, s.per - 1, 5, false, 1.35), build(3.4, 4, 4, false, 2.1)];
+  return [build(1, s.per, 8, true, 1), build(1.3, s.per - 1, 5, false, 1.35), build(3.4, 4, 4, false, 2.1)];
 }
 
 function material(map) {
