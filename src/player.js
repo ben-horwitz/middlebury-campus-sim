@@ -15,11 +15,11 @@ import * as THREE from 'three';
 import { createPanther } from './panther.js';
 import { createRider } from './rider.js';
 
-const R = 0.42, STEP = 0.55, TALL = 1.6, HULL = 0.9, EDGE = 790, WALK = 3.4, SPRINT = 10.5, EYE = 1.12;
-const CAST = { panther: { eye: 1.42, dist: 4.6 }, rider: { eye: 1.42, dist: 4.7 } }, CRUISE = 6, FAST = 14; // the scooter: cruising and flat out, m/s
+const R = 0.42, STEP = 0.55, TALL = 1.6, HULL = 0.9, WALK = 3.4, SPRINT = 10.5, EYE = 1.12;
+const CAST = { panther: { eye: 1.42, dist: 4.6 }, rider: { eye: 1.42, dist: 4.7 } }, CRUISE = 13, FAST = 34; // the electric scooter: cruising and flat out, m/s
 const FLY = 28, FLY_MIN = 6, FLY_MAX = 120, CEILING = 450; // metres per second, metres above the ground
 
-export function createPlayer({ camera, dom, heightAt, solids, bound = EDGE, snow }) {
+export function createPlayer({ camera, dom, heightAt, solids, bound, snow }) {
   const pos = new THREE.Vector3(0, heightAt(0, 0), 0);
   const st = { stick: { x: 0, y: 0 }, up: false, down: false, yaw: 0, camYaw: 0, camPitch: -0.18, vy: 0, ground: true, speed: 0, camDist: 4.3, who: 'panther', roll: 0, sprint: false, fly: false, flySpeed: FLY };
   const keys = new Set();
@@ -66,7 +66,7 @@ export function createPlayer({ camera, dom, heightAt, solids, bound = EDGE, snow
   function travel(dx, dz) { // walk by (dx, dz) in steps no longer than half the body, sliding along walls
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (R * 0.5)));
     for (let i = 0; i < n; i++) {
-      const x = pos.x, z = pos.z; pos.x = Math.min(bound, Math.max(-bound, x + dx / n)); pos.z = Math.min(bound, Math.max(-bound, z + dz / n));
+      const x = pos.x, z = pos.z; pos.x = Math.min(bound[2] - 10, Math.max(bound[0] + 10, x + dx / n)); pos.z = Math.min(bound[3] - 10, Math.max(bound[1] + 10, z + dz / n));
       if (!solids.push(pos, R, TALL, STEP)) { pos.x = x; pos.z = z; break; } // a corner too tight to enter
       const g = Math.max(heightAt(pos.x, pos.z), solids.floor(pos.x, pos.z, pos.y + STEP)); if (st.ground) { if (g > pos.y || pos.y - g < 0.45) pos.y = g; }
     }
@@ -87,7 +87,7 @@ export function createPlayer({ camera, dom, heightAt, solids, bound = EDGE, snow
       out: for (let d = 0.3; d < 12; d += 0.3) for (const [x, y, z] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0.7, 0.7, 0], [-0.7, 0.7, 0], [0, 0.7, 0.7], [0, 0.7, -0.7]]) { const X = pos.x + x * d, Z = pos.z + z * d, Y = over(X, pos.y + y * d, Z); if (!inside(X, Y, Z)) { pos.set(X, Y, Z); break out; } }
     } else {
       const eye = { x: pos.x, y: pos.y + EYE, z: pos.z }; solids.glide(eye, move.x, move.y, move.z, HULL);
-      const x = Math.min(1500, Math.max(-1500, eye.x)), z = Math.min(1500, Math.max(-1500, eye.z)), y = over(x, eye.y - EYE, z);
+      const x = Math.min(bound[2] + 600, Math.max(bound[0] - 600, eye.x)), z = Math.min(bound[3] + 600, Math.max(bound[1] - 600, eye.z)), y = over(x, eye.y - EYE, z);
       if (!inside(x, y, z)) pos.set(x, y, z); else { const up = over(pos.x, eye.y - EYE, pos.z); if (!inside(pos.x, up, pos.z)) pos.y = up; }
     }
     rig.visible = false; // first person: nothing between you and the campus

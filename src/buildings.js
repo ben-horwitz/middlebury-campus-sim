@@ -225,24 +225,26 @@ function tower(B, [cx, cz, ux, uz, foot, tiers, apex], wallCol, trimCol, roofCol
 // { poly: [x, z, ...] } or a ring sector { c: [x, z], r: [bottom, top], a: [from, to] in degrees from east toward south },
 // with y: [bottom, top], wall / roof colours and mat (glass, zinc, stone, smooth).
 function outlines(list, base) { // the ground plan of a hand-composed building
-  return list.filter(p => p.y[0] < base + 2 || p.r && p.inner).map(p => {
+  return list.filter(p => !p.open && (p.y[0] < base + 2 || p.r && p.inner)).map(p => {
+    if (p.ex) { const [x, z, ux, uz, s0, s1] = p.ex, [t0, t1] = p.wallT || [p.prof[0][0], p.prof[p.prof.length - 1][0]], r = [[s0, t0], [s1, t0], [s1, t1], [s0, t1]].map(([s, t]) => [x + ux * s - uz * t, z + uz * s + ux * t]); return [area(r) < 0 ? r.reverse() : r]; }
     if (p.box) { const [x, z, ux, uz, l, w] = p.box; return [[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [x + ux * s * l / 2 - uz * t * w / 2, z + uz * s * l / 2 + ux * t * w / 2])]; }
     if (p.poly) { const r = toPts(p.poly); return [area(r) < 0 ? r.reverse() : r]; }
     const r = p.r[0], n = Math.ceil((p.a[1] - p.a[0]) / 8), arc = []; for (let i = 0; i <= n; i++) { const t = (p.a[0] + (p.a[1] - p.a[0]) * i / n) * Math.PI / 180; arc.push([p.c[0] + Math.cos(t) * r, p.c[1] + Math.sin(t) * r]); }
     return [p.a[1] - p.a[0] < 359 ? [...arc, p.c] : arc];
   });
 }
-const KIND = { stone: 1.3, brick: 1.4, clapboard: 1.2, smooth: 1, glass: 0.8, zinc: 2, metal: 1.05 };
+const KIND = { plain: 2, stone: 1.3, brick: 1.4, clapboard: 1.2, smooth: 1, glass: 0.8, zinc: 2.05, metal: 1.05 };
 const windows = w => { const s = [w.fh || 3.3, w.w, w.bay, 0]; s.win = [w.h, w.sill ?? 0.8, (w.type || 0) + 10 * (w.gtype || 0) + (w.pairs ? 100 : 0), w.lift || 0, w.gh || 0, w.gsill || 0]; return s; };
 function parts(B, list, base, own, ownKind, foot, same) {
   for (const p of list) {
-    const [y0, y1] = p.y, wall = same?.[0] || rgb(p.wall || palette.wall), roof = same?.[1] || rgb(p.roof || p.wall), kind = same?.[2] || KIND[p.mat || 'zinc'], proud = same?.[3] || 0.4, st = p.win ? typeof p.win === 'object' ? windows(p.win) : own : [3.6, 1.6, 3, 0];
+    const [y0, y1] = p.y, wall = same?.[0] || rgb(p.wall || palette.wall), roof = same?.[1] || rgb(p.roof || p.wall), kind = same?.[2] || (p.mat ? KIND[p.mat] : 2), proud = same?.[3] || 0.4, st = p.win ? typeof p.win === 'object' ? windows(p.win) : own : [3.6, 1.6, 3, 0];
     if (p.box) { // a wing with a gabled or hipped roof: box [cx, cz, ux, uz, length, width], ridge height
       const [x, z, ux, uz, l, w] = p.box, q = (s, t) => [x + ux * s - uz * t, z + uz * s + ux * t];
       walls(B, [q(-l / 2, -w / 2), q(l / 2, -w / 2), q(l / 2, w / 2), q(-l / 2, w / 2)], p.win ? foot : y0, y1, base, y1 - base, wall, kind, st);
       for (const [a, b] of p.win ? [[q(l / 2, w / 2), q(-l / 2, w / 2)], [q(l / 2, -w / 2), q(l / 2, w / 2)], [q(-l / 2, -w / 2), q(l / 2, -w / 2)], [q(-l / 2, w / 2), q(-l / 2, -w / 2)]] : []) slab(B, a, b, outward(a, b), y1 - (same ? 0.3 : 0.5), y1 + 0.04, proud, rgb(palette.trim, 0.96), base);
       pitchedRoof(B, [...p.box, l * w], p.shape || 'gabled', y1, p.ridge - y1, wall, roof, base, p.run, kind, p.ends); if (p.deco) decorate(B, p.deco, [[q(-l / 2, -w / 2), q(l / 2, -w / 2), q(l / 2, w / 2), q(-l / 2, w / 2)]], base, wall, roof, rgb, st, kind); continue;
     }
+    if (p.ex) { extrusion(B, p, base, wall, roof, kind, st); continue; }
     if (p.poly) {
       const r = toPts(p.poly); if (r.reduce((t, q, i) => { const n = r[(i + 1) % r.length]; return t + q[0] * n[1] - n[0] * q[1]; }, 0) < 0) r.reverse();
       if (p.plane) { // one sloping roof over the whole outline: height = a + bx * x + bz * z
@@ -267,6 +269,29 @@ function parts(B, list, base, own, ownKind, foot, same) {
         B.quad([[g[0], y0, g[1]]], [[f[0], y0, f[1]]], [[f[0], y1, f[1]]], [[g[0], y1, g[1]]], [-Math.cos(t), 0, -Math.sin(t)], wall); }
     }
   }
+}
+
+// A curved or bent roof carried along a line: ex [x, z, ux, uz, from, to] and prof [[t, height], ...], t metres to the
+// right of the line. The walls stand under it between wallT (the roof may run on past them); side: what they are made of
+// (null: none), endGlass: a tall window in each end, [t0, t1, sill height].
+function extrusion(B, p, base, wall, roof, kind, st) {
+  const [x, z, ux, uz, s0, s1] = p.ex, P = p.prof, ov = p.open ? 0 : 0.45, at = (s, t, y) => [x + ux * s - uz * t, y, z + uz * s + ux * t], T0 = P[0][0], T1 = P[P.length - 1][0], [w0, w1] = p.wallT || [T0, T1];
+  const h = t => { for (let i = 0; i + 1 < P.length; i++) if (t <= P[i + 1][0]) { const k = Math.max(0, (t - P[i][0]) / (P[i + 1][0] - P[i][0])); return P[i][1] + (P[i + 1][1] - P[i][1]) * k; } return P[P.length - 1][1]; };
+  const edge = rgb('#5f6568'), top = P.map((q, i) => i === 0 ? [q[0] - ov, h(T0) - (P[1][1] - P[0][1]) / (P[1][0] - P[0][0]) * ov] : i === P.length - 1 ? [q[0] + ov, q[1] + (q[1] - P[i - 1][1]) / (q[0] - P[i - 1][0]) * ov] : q), a = s0 - ov, b = s1 + ov;
+  for (let i = 0; i + 1 < top.length; i++) {
+    const [t, y] = top[i], [r, v] = top[i + 1], L = Math.hypot(r - t, v - y), k = -(v - y) / L, up = (r - t) / L, n = [-uz * k, up, ux * k], u = Math.max(0.1, up);
+    B.quad([at(a, t, y), [a, 50]], [at(b, t, y), [b, 50]], [at(b, r, v), [b, 50]], [at(a, r, v), [a, 50]], n, roof, [99, 2.05]);
+    B.quad([at(a, t, y - 0.24 / u)], [at(a, r, v - 0.24 / u)], [at(b, r, v - 0.24 / u)], [at(b, t, y - 0.24 / u)], n.map(q => -q), edge);
+    for (const [s, g] of [[a, -1], [b, 1]]) B.quad([at(s, t, y - 0.24 / u)], [at(s, r, v - 0.24 / u)], [at(s, r, v)], [at(s, t, y)], [ux * g, 0, uz * g], edge);
+  }
+  for (const [e, g] of [[top[0], -1], [top[top.length - 1], 1]]) B.quad([at(a, e[0], e[1] - 0.24)], [at(b, e[0], e[1] - 0.24)], [at(b, ...e)], [at(a, ...e)], [-uz * g, 0, ux * g], edge);
+  if (p.open) return;
+  const foot = p.y[0], face = (c, d, m, col, style) => { const U = Math.hypot(d[0] - c[0], d[2] - c[2]); return (lo, hc, hd, off, k) => B.quad([[c[0] + m[0] * off, lo, c[2] + m[2] * off], [0, lo - base]], [[d[0] + m[0] * off, lo, d[2] + m[2] * off], [U, lo - base]], [[d[0] + m[0] * off, hd, d[2] + m[2] * off], [U, hd - base]], [[c[0] + m[0] * off, hc, c[2] + m[2] * off], [0, hc - base]], m, col, [hc - base, k], style); };
+  [[w0, -1], [w1, 1]].forEach(([t, g], i) => { const s = p.side?.[i]; if (s === null) return; const n = [-uz * g, 0, ux * g], y = h(t) - 0.2, L = s1 - s0, bay = st[2], count = Math.floor((L - 1) / bay), o = (L - count * bay) / 2, W = [st[0], st[1], bay, count * bay]; W.win = st.win;
+    const c = at(s0, t, 0), d = at(s1, t, 0); if (s === 'glass') face(c, d, n, rgb('#566069'), NO_STYLE)(foot, y, y, 0, 0.8); else B.quad([[c[0], foot, c[2]], [-o, foot - base]], [[d[0], foot, d[2]], [L - o, foot - base]], [[d[0], y, d[2]], [L - o, y - base]], [[c[0], y, c[2]], [-o, y - base]], n, wall, [y - base, kind], W); });
+  const cuts = [...new Set([w0, w1, ...P.map(q => q[0]), ...(p.endGlass || []).flatMap(e => [e[0], e[1]])].filter(t => t >= w0 && t <= w1))].sort((c, d) => c - d);
+  [[s0, -1], [s1, 1]].forEach(([s, g], i) => { const n = [ux * g, 0, uz * g], e = p.endGlass?.[i]; for (let j = 0; j + 1 < cuts.length; j++) { const t = cuts[j], r = cuts[j + 1], c = at(s, t, 0), d = at(s, r, 0), U = t - w0, V = r - w0, q = (lo, y, v, off, k, col) => B.quad([[c[0] + n[0] * off, lo, c[2] + n[2] * off], [U, lo - base]], [[d[0] + n[0] * off, lo, d[2] + n[2] * off], [V, lo - base]], [[d[0] + n[0] * off, v, d[2] + n[2] * off], [V, v - base]], [[c[0] + n[0] * off, y, c[2] + n[2] * off], [U, y - base]], n, col, [99, k], NO_STYLE);
+    q(foot, h(t) - 0.1, h(r) - 0.1, 0, kind, wall); if (e && t >= e[0] - 0.01 && r <= e[1] + 0.01) q(e[2], h(t) - 0.75, h(r) - 0.75, 0.05, 0.8, rgb('#566069')); } });
 }
 
 // Clean planes cut from the scan (b.faces, b.walls: tools/bake_roofs.py), with real walls where one roof steps down to
@@ -298,7 +323,7 @@ function slab(B, a, b, n, y0, y1, d, col, base) {
   B.quad(v(p, y0), v(P, y0), v(P, y1), v(p, y1), [-ux / d, 0, -uz / d], col, F); B.quad(v(q, y0), v(q, y1), v(Q, y1), v(Q, y0), [ux / d, 0, uz / d], col, F);
 }
 
-export function buildBuildings(data, heightAt, skip = new Set()) {
+export function buildBuildings(data, heightAt, skip = new Set(), extra) {
   ground = heightAt; const chunks = new Map(), grid = new Grid(16), records = [], solids = createSolids(), drawn = [];
   let extruded = 0;
   const hsl = {}, homes = createHomes(data.paths, heightAt, hash);
@@ -311,7 +336,7 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
       for (let k = 0; k < n; k++) g.push(heightAt(p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n));
     }
     g.sort((x, y) => x - y);
-    const base = g[g.length >> 1], foot = g[0] - 0.6;
+    const base = b.style?.pad ?? g[g.length >> 1], foot = g[0] - 0.6;
     const top = b.top !== undefined ? Math.max(base + 2, b.top) : base + b.h, H = top - base; // measured, or estimated from tags
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const [x, z] of outer) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
@@ -387,6 +412,7 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
 
   const material = buildingMaterial(), group = new THREE.Group();
   let triangles = 0;
+  extra?.({ solids, rgb, batch: (x, z) => { const key = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`; if (!chunks.has(key)) chunks.set(key, new Batch()); return chunks.get(key); } });
   for (const B of chunks.values()) { const m = B.mesh(material); triangles += B.P.length / 9; group.add(m); }
   return { group, grid, records, solids, material, stats: { buildings: extruded, chunks: chunks.size, drawCalls: chunks.size, triangles } };
 }
@@ -423,7 +449,7 @@ function buildingMaterial() {
         if (kind > 0.5) {
           float fw = max(fwidth(u), fwidth(h)) + 1e-4, detail = 1.0 - smoothstep(0.12, 0.5, fw);
           col *= 0.86 + 0.26 * fbm(wall * vec2(0.55, 0.3)) - 0.10 * smoothstep(0.55, 0.8, vnoise(vec2(wall.x * 1.7, wall.y * 0.16)));   // weather and rain streaks
-          if (abs(kind - 1.05) < 0.02) { float f = fwidth(u), q = fract(u / 0.46) * 0.46; col *= 1.0 - 0.34 * (1.0 - smoothstep(0.03, 0.03 + f * 1.5, q)) * (1.0 - smoothstep(0.10, 0.28, f)); } // standing seams
+          if (abs(kind - 1.05) < 0.02 || abs(kind - 2.05) < 0.02) { float f = fwidth(u), q = fract(u / 0.46) * 0.46; col *= 1.0 - 0.34 * (1.0 - smoothstep(0.03, 0.03 + f * 1.5, q)) * (1.0 - smoothstep(0.10, 0.28, f)); } // standing seams
           ao = mix(0.62, 1.0, smoothstep(-0.2, 2.6, h)) * mix(0.72, 1.0, smoothstep(0.0, 0.7, abs(top - h)));                          // darker at the foot and under the eave
           if (kind < 0.9) { // glass wall: panes between thin mullions
             vec2 e = min(vec2(fract(u / 1.5), fract(h / 1.8)), 1.0 - vec2(fract(u / 1.5), fract(h / 1.8))) * vec2(1.5, 1.8);

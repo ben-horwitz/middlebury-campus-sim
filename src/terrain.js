@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { Q } from './quality.js';
 import { U, COMMON, LIGHT, FOG } from './look.js';
+import { LAYER, layerUniforms } from './layer.js';
 
 export function makeHeightField(t) {
   const { x0, z0, dx, dz, nx, nz, h } = t;
@@ -15,9 +16,9 @@ export function makeHeightField(t) {
     const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * nx + i;
     return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + nx] * (1 - u) + h[k + nx + 1] * u) * v;
   };
-  // lattice: ~6 m cells, at most 256 per side
+  // lattice: 6.25 m cells
   const W = dx * (nx - 1), D = dz * (nz - 1);
-  const sx = Math.min(256, Math.ceil(W / 6)), sz = Math.min(256, Math.ceil(D / 6)), cx = W / sx, cz = D / sz;
+  const sx = Math.min(512, Math.round(W / 6.25)), sz = Math.min(512, Math.round(D / 6.25)), cx = W / sx, cz = D / sz;
   const heightAt = (x, z) => {
     const fx = Math.min(Math.max((x - x0) / cx, 0), sx - 1e-4), fz = Math.min(Math.max((z - z0) / cz, 0), sz - 1e-4);
     const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j;
@@ -29,11 +30,11 @@ export function makeHeightField(t) {
 }
 
 // What every ground shader reads: the painted map, the plowed mask and its blur, and the lattice heights.
-export const groundUniforms = { uMap: { value: null }, uPlow: { value: null }, uNear: { value: null }, uWet: { value: null }, uHeight: { value: null }, uRect: { value: new THREE.Vector4() }, uLat: { value: new THREE.Vector4() }, uFresh: { value: 0 } };
+export const groundUniforms = { uMap: { value: null }, uPlow: { value: null }, uNear: { value: null }, uWet: { value: null }, uHeight: { value: null }, uRect: { value: new THREE.Vector4() }, uLat: { value: new THREE.Vector4() }, uFresh: { value: 0 }, ...layerUniforms };
 
 export const GROUND = /* glsl */`
 uniform sampler2D uMap, uPlow, uNear, uWet; uniform highp sampler2D uHeight; uniform vec4 uRect, uLat; uniform float uFresh;
-vec2 guv(vec2 p) { return (p - uRect.xy) / uRect.zw; }
+vec2 guv(vec2 p) { return (p - uRect.xy) / uRect.zw; }${LAYER}
 float groundY(vec2 p) {                                              // the same two triangles per cell as heightAt()
   ivec2 n = textureSize(uHeight, 0); vec2 f = clamp((p - uLat.xy) / uLat.zw, vec2(0.0), vec2(n) - 1.001); ivec2 i = ivec2(f); f -= vec2(i);
   float a = texelFetch(uHeight, i, 0).r, b = texelFetch(uHeight, i + ivec2(1, 0), 0).r, c = texelFetch(uHeight, i + ivec2(0, 1), 0).r, d = texelFetch(uHeight, i + 1, 0).r;
@@ -54,13 +55,22 @@ void main() {
   vec2 p = vWorld.xz, uv = guv(p); float dist = distance(vWorld, cameraPosition), close = 1.0 - smoothstep(10.0, 45.0, dist), mid = 1.0 - smoothstep(60.0, 260.0, dist);
   vec3 dx = dFdx(vWorld), dy = dFdy(vWorld), n;
   float e = 3.0; n = normalize(vec3(groundY(p - vec2(e, 0.0)) - groundY(p + vec2(e, 0.0)), 2.0 * e, groundY(p - vec2(0.0, e)) - groundY(p + vec2(0.0, e))));
-  vec3 a = texture2D(uMap, uv).rgb; float k = texture2D(uPlow, uv).r, hard = smoothstep(0.35, 0.65, k), ao = 1.0;
+  vec3 a = texture2D(uMap, uv).rgb; vec4 on = layer(p); float bare = 1.0;
+  #ifndef DECK
+    bare = 1.0 - smoothstep(0.35, 0.65, texture2D(uWet, uv).r); on *= bare;                                    // a bridge's road is on its deck, not on the water
+  #endif
+   vec3 top = on.a > 0.004 ? on.rgb / on.a : vec3(0.0); top *= top; float cover0 = clamp(on.a * 2.0, 0.0, 1.0), paved = clamp(on.a * 2.0 - 1.0, 0.0, 1.0), k = texture2D(uPlow, uv).r;
+  #ifdef DECK
+    k = 1.0; n = vec3(0.0, 1.0, 0.0); if (on.a < 0.9) on = vec4(vec3(0.62), 1.0);
+  #endif
+  float hard = uWinter > 0.5 ? smoothstep(0.35, 0.65, k) : paved, ao = 1.0;
   // turf: patches, clumps, then blades; paving: aggregate and stains
   float turf = 0.62 + 0.5 * fbm(p * 0.35) + mid * 0.45 * (fbm(p * 3.1) - 0.5) + close * 0.45 * (vnoise(p * vec2(31.0, 24.0)) - 0.5) + close * 0.35 * (vnoise(p * 9.0) - 0.5);
   float near = 1.0 - smoothstep(4.0, 16.0, dist); turf += near * (0.75 * (vnoise(mat2(0.8, 0.6, -0.6, 0.8) * p * vec2(150.0, 46.0)) - 0.5) + 0.75 * (vnoise(mat2(0.6, -0.8, 0.8, 0.6) * p * vec2(135.0, 40.0)) - 0.5)); // single blades
   vec3 dry = vec3(0.30, 0.24, 0.10);
   vec3 lawn = mix(a, dry * 0.8, 0.34 * smoothstep(0.5, 0.75, fbm(p * 0.13 + 7.0))) * turf;
-  vec3 pave = a * (0.84 + 0.22 * fbm(p * 0.8) + close * 0.28 * (vnoise(p * 45.0) - 0.5));
+  lawn = mix(lawn, top * mix(1.0, turf, 0.28), cover0); a = mix(a, top, cover0);                              // mown short, dug or raked
+  vec3 pave = top * (0.84 + 0.22 * fbm(p * 0.8) + close * 0.28 * (vnoise(p * 45.0) - 0.5));
   vec3 c = mix(lawn, pave, hard);
   if (uWinter > 0.5) {
     float d0 = snowDepth(p), g = dist < 30.0 ? 0.05 : 0.6;
@@ -78,7 +88,15 @@ void main() {
     c = mix(mix(a * 0.62, vec3(0.30, 0.30, 0.31), 0.45 + 0.25 * fbm(p * 0.25)), snow, mix(cover, 0.42, hard * smoothstep(60.0, 220.0, dist))); // salt-grey paving; from far off the patches blur together
   }
   c = shade(c, n, vWorld, ao);
-  float wet = smoothstep(0.35, 0.65, texture2D(uWet, uv).r) * (1.0 - uWinter);
+  float wet = smoothstep(0.35, 0.65, texture2D(uWet, uv).r);
+  if (uWinter > 0.5 && wet > 0.0) { // ice and snow at the edges, black water where the current keeps it open
+    vec2 g = vec2(groundY(p + vec2(3.0, 0.0)) - groundY(p - vec2(3.0, 0.0)), groundY(p + vec2(0.0, 3.0)) - groundY(p - vec2(0.0, 3.0))) / 6.0;
+    float mid4 = min(min(texture2D(uWet, guv(p + vec2(5.0, 0.0))).r, texture2D(uWet, guv(p - vec2(5.0, 0.0))).r), min(texture2D(uWet, guv(p + vec2(0.0, 5.0))).r, texture2D(uWet, guv(p - vec2(0.0, 5.0))).r));
+    wet *= max(smoothstep(0.30, 0.36, fbm(p * 0.11)) * smoothstep(0.4, 0.8, mid4), smoothstep(0.10, 0.22, length(g)));
+  }
+  #ifdef DECK
+    wet = 0.0;
+  #endif
   if (wet > 0.0) { // the creek and ponds: brown-green water, small ripples, the sky and its dark banks reflected
     vec2 q = p + vec2(uTime * 0.12, uTime * 0.35); float far = 1.0 / (1.0 + dist * 0.02);
     float fine = 1.0 - smoothstep(6.0, 40.0, dist); vec2 q2 = q * mat2(0.8, 0.6, -0.6, 0.8);                                             // long slow swells, small ripples only close by
@@ -88,7 +106,7 @@ void main() {
     vec3 bed = shade(vec3(0.055, 0.060, 0.038), vec3(0.0, 1.0, 0.0), vWorld, 1.0), back = skyColor(r);
     vec2 along = normalize(r.xz + 1e-5); float shore = 90.0; for (int i = 1; i <= 9; i++) { float t = float(i * i) * 1.1; if (texture2D(uWet, guv(p + along * t)).r < 0.4) { float s0 = float((i - 1) * (i - 1)) * 1.1; for (int k = 0; k < 4; k++) { float h = (s0 + t) * 0.5; if (texture2D(uWet, guv(p + along * h)).r < 0.4) t = h; else s0 = h; } shore = t; break; } } // how far off is the bank it mirrors?
     vec2 bank = p + along * shore; float crown = 5.0 + 13.0 * vnoise(bank * 0.10) + 3.0 * vnoise(bank * 0.6), up = r.y / max(length(r.xz), 1e-3) * (shore + 4.0), hue = vnoise(bank * 0.13 + 31.0);
-    vec3 leaves = mix(mix(vec3(0.23, 0.065, 0.02), vec3(0.32, 0.19, 0.035), smoothstep(0.25, 0.5, hue)), vec3(0.07, 0.10, 0.03), smoothstep(0.5, 0.75, hue)) * (0.45 + 0.9 * vnoise(vec2(dot(bank, vec2(0.9, 0.7)), up) * 0.8)); // autumn crowns, by patches
+    vec3 leaves = uWinter > 0.5 ? vec3(0.13, 0.125, 0.12) : mix(mix(vec3(0.23, 0.065, 0.02), vec3(0.32, 0.19, 0.035), smoothstep(0.25, 0.5, hue)), vec3(0.07, 0.10, 0.03), smoothstep(0.5, 0.75, hue)) * (0.45 + 0.9 * vnoise(vec2(dot(bank, vec2(0.9, 0.7)), up) * 0.8)); // autumn crowns, by patches
     back = mix(shade(leaves, vec3(0.0, 1.0, 0.0), bank.xyy * vec3(1.0, 0.0, 1.0) + vec3(0.0, vWorld.y + 12.0, 0.0), 1.0) * 0.55, back, smoothstep(crown - 1.5, crown + 1.5, up));
     vec2 grade = vec2(groundY(p + vec2(3.0, 0.0)) - groundY(p - vec2(3.0, 0.0)), groundY(p + vec2(0.0, 3.0)) - groundY(p - vec2(0.0, 3.0))) / 6.0; float steep = length(grade);
     vec2 down = steep > 0.0 ? -grade / steep : vec2(1.0, 0.0); float foam = 0.0;                                                 // white water where the creek drops: the falls below Main Street
@@ -111,23 +129,38 @@ void main() {
 
 // The terrain mesh, textured with the painted ground canvas (ground.js) in world space. Past its edge the country goes
 // on in the horizon mesh (sky.js), or, for a campus without one, in a flat apron.
-export function buildTerrain(field, ground, apron) {
+export function buildTerrain(field, ground, past) { // past(x, z): the height of the country beyond, if there is any
   const { grid, x0, z0, W, D, sx, sz, cx, cz } = field, row = sx + 1, pos = [], idx = [], h = new Float32Array(row * (sz + 1));
   for (let j = 0; j <= sz; j++) for (let i = 0; i <= sx; i++) { const x = x0 + i * cx, z = z0 + j * cz, y = grid(x, z); h[j * row + i] = y; pos.push(x, y, z); }
-  for (let j = 0; j < sz; j++) for (let i = 0; i < sx; i++) { const a = j * row + i, b = a + 1, c = a + row, d = c + 1; idx.push(a, c, b, c, d, b); } // diagonal c-b: heightAt() splits the same way
-  if (apron) for (const [x, z, w, d] of [[x0 - 8000, z0 - 8000, W + 16000, 8000], [x0 - 8000, z0 + D, W + 16000, 8000], [x0 - 8000, z0, 8000, D], [x0 + W, z0, 8000, D]]) {
+  const CUT = 64, parts = []; // pieces of the mesh, so what is behind you is not drawn
+  for (let J = 0; J < sz; J += CUT) for (let I = 0; I < sx; I += CUT) { const l = []; for (let j = J; j < Math.min(sz, J + CUT); j++) for (let i = I; i < Math.min(sx, I + CUT); i++) { const a = j * row + i, b = a + 1, c = a + row, d = c + 1; l.push(a, c, b, c, d, b); } parts.push(l); } // diagonal c-b: heightAt() splits the same way
+  if (past) { // a sloping hem joins the edge to the country beyond
+    const rim = []; for (let i = 0; i < sx; i++) rim.push([i, 0]); for (let j = 0; j < sz; j++) rim.push([sx, j]); for (let i = sx; i > 0; i--) rim.push([i, sz]); for (let j = sz; j > 0; j--) rim.push([0, j]);
+    const k = pos.length / 3, n = rim.length, l = []; for (const [i, j] of rim) { const x = x0 + i * cx, z = z0 + j * cz, X = x + (i === 0 ? -45 : i === sx ? 45 : 0), Z = z + (j === 0 ? -45 : j === sz ? 45 : 0); pos.push(x, h[j * row + i], z, X, past(X, Z) - 0.4, Z); }
+    for (let i = 0; i < n; i++) { const a = k + i * 2, b = k + (i + 1) % n * 2; l.push(a, b, a + 1, b, b + 1, a + 1); } parts.push(l);
+  } else for (const [x, z, w, d] of [[x0 - 8000, z0 - 8000, W + 16000, 8000], [x0 - 8000, z0 + D, W + 16000, 8000], [x0 - 8000, z0, 8000, D], [x0 + W, z0, 8000, D]]) {
     const k = pos.length / 3, y = grid(x0, z0); pos.push(x, y, z, x + w, y, z, x, y, z + d, x + w, y, z + d); idx.push(k, k + 2, k + 1, k + 2, k + 3, k + 1);
   }
+  if (idx.length) parts.push(idx);
   const tex = new THREE.DataTexture(h, row, sz + 1, THREE.RedFormat, THREE.FloatType); tex.needsUpdate = true;
   Object.assign(groundUniforms.uMap, { value: ground.texture }); groundUniforms.uPlow.value = ground.plowTexture; groundUniforms.uNear.value = ground.nearTexture; groundUniforms.uWet.value = ground.wetTexture; groundUniforms.uHeight.value = tex;
   groundUniforms.uRect.value.set(x0, z0, W, D); groundUniforms.uLat.value.set(x0, z0, cx, cz);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeBoundingSphere();
-  return new THREE.Mesh(geo, new THREE.ShaderMaterial({
+  const at = new THREE.Float32BufferAttribute(pos, 3), group = new THREE.Group(), mat = new THREE.ShaderMaterial({
     uniforms: { ...U, ...groundUniforms },
     vertexShader: 'varying vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
     fragmentShader: `${LIGHT}${FOG}${GROUND}${SURFACE}`,
-  }));
+  });
+  for (const l of parts) {
+    const geo = new THREE.BufferGeometry(), box = new THREE.Box3(), v = new THREE.Vector3(); geo.setAttribute('position', at); geo.setIndex(l); for (const i of l) box.expandByPoint(v.fromBufferAttribute(at, i));
+    geo.boundingBox = box; geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); group.add(new THREE.Mesh(geo, mat));
+  }
+  return group;
+}
+
+// The same ground, on a bridge: triangles [x, y, z, ...] in local metres.
+export function deckMesh(tris) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3));
+  return new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: { DECK: 1 }, uniforms: { ...U, ...groundUniforms }, vertexShader: 'varying vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }', fragmentShader: `${LIGHT}${FOG}${GROUND}${SURFACE}` }));
 }
 
 // Grass: small tufts (Q.grass of them) in a square that wraps around the camera. All of it happens in the vertex shader.
@@ -142,7 +175,7 @@ export function buildGrass() {
       attribute float aTip; attribute vec4 aSeed; varying vec3 vWorld, vCol;
       void main() {
         vec2 side = vec2(${SIDE.toFixed(1)}), p = cameraPosition.xz + mod(aSeed.xy * side - cameraPosition.xz, side) - side * 0.5;
-        float a = aSeed.z * 6.283, d = distance(p, cameraPosition.xz), k = textureLod(uPlow, guv(p), 0.0).r + textureLod(uWet, guv(p), 0.0).r, s = (0.7 + 0.8 * aSeed.w) * (1.0 - smoothstep(8.0, 14.8, d)) * step(k, 0.3);
+        float a = aSeed.z * 6.283, d = distance(p, cameraPosition.xz), k = textureLod(uPlow, guv(p), 0.0).r + textureLod(uWet, guv(p), 0.0).r, s = (0.7 + 0.8 * aSeed.w) * (1.0 - smoothstep(8.0, 14.8, d)) * step(k, 0.3) * step(textureLod(uClose, (p - uWin.xy) / uWin.z, 0.0).a, 0.2);
         vec3 q = position * s; q.xz = mat2(cos(a), sin(a), -sin(a), cos(a)) * q.xz; q.x += aTip * 0.012 * sin(uTime * 1.9 + p.x * 0.6 + p.y * 0.4);
         vWorld = vec3(p.x + q.x, groundY(p) + q.y - 0.004, p.y + q.z);
         vec3 c = textureLod(uMap, guv(p), 0.0).rgb; vCol = mix(c, vec3(0.30, 0.25, 0.10), 0.35 * aSeed.w * aSeed.w) * (0.55 + 0.85 * aTip) * (0.8 + 0.4 * aSeed.z);

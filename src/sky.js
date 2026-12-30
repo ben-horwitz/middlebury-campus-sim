@@ -42,13 +42,13 @@ export function buildSky() {
   return { mesh, update: cam => mesh.position.copy(cam) };
 }
 
-export function buildHorizon(H) {
+export function buildHorizon(H, box) { // box: the mapped rectangle [x0, z0, x1, z1], which has its own ground
   const { r, n, h } = H, pos = [], idx = [];
   r.forEach((d, i) => { for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; pos.push(Math.sin(a) * d, h[i * n + k] - (i === 0 ? 14 : i < 3 ? 2.5 : 0), -Math.cos(a) * d); } });
   for (let i = 0; i + 1 < r.length; i++) for (let k = 0; k < n; k++) { const a = i * n + k, b = i * n + (k + 1) % n; idx.push(a, b, a + n, b, b + n, a + n); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { ...U },
+    side: THREE.DoubleSide, uniforms: { ...U, uBox: { value: new THREE.Vector4(box[0] + 1, box[1] + 1, box[2] - 1, box[3] - 1) } },
     vertexShader: /* glsl */`
       varying vec3 vWorld, vN;
       void main() {
@@ -56,13 +56,13 @@ export function buildHorizon(H) {
         gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + v / max(d, 1.0) * min(s, 8500.0), 1.0);
       }`,
     fragmentShader: /* glsl */`${LIGHT}${FOG}
-      varying vec3 vWorld, vN;
+      varying vec3 vWorld, vN; uniform vec4 uBox;
       void main() {
-        if (max(abs(vWorld.x), abs(vWorld.z)) < 799.0) discard;                              // the campus has its own ground
+        vec2 off = max(uBox.xy - vWorld.xz, vWorld.xz - uBox.zw); float past = max(off.x, off.y); if (past < 0.0) discard;
         vec3 n = normalize(vN), v = vWorld - cameraPosition; float d = length(v), steep = 1.0 - n.y;
         float lay = fbm(vWorld.xz / 420.0), fine = fbm(vWorld.xz / 34.0), tone = fbm(vWorld.xz / 150.0 + 50.0);
         float wood = smoothstep(0.30, 0.345, lay * 0.62 + clamp(vWorld.y / 260.0, 0.0, 0.5) + steep * 1.3 + (fine - 0.5) * 0.12); // valley fields, wooded hills
-        wood *= 1.0 - 0.7 * (1.0 - smoothstep(1050.0, 1500.0, length(vWorld.xz)));                                                // real trees stand there (wilds.js)
+        wood *= 1.0 - 0.7 * (1.0 - smoothstep(250.0, 700.0, past));                                                // real trees stand there (wilds.js)
         float dark = smoothstep(0.40, 0.72, tone + clamp((vWorld.y - 450.0) / 900.0, 0.0, 0.3));                                   // evergreens, more of them high up
         vec3 field = mix(vec3(0.10, 0.165, 0.045), vec3(0.18, 0.18, 0.075), smoothstep(0.35, 0.7, fbm(floor(vWorld.xz / 190.0) * 7.3)));
         vec3 leaf = mix(mix(vec3(0.20, 0.095, 0.035), vec3(0.17, 0.12, 0.04), smoothstep(0.3, 0.7, fine)), vec3(0.10, 0.12, 0.04), smoothstep(0.45, 0.7, tone * 0.6 + fine * 0.4));

@@ -9,7 +9,7 @@ import { Q } from './quality.js';
 import { palette } from './look.js';
 import { toPts, rng } from './geom.js';
 
-const AREA_ORDER = ['grass', 'park', 'wood', 'pitch', 'paving', 'water'];
+const AREA_ORDER = ['field', 'grass', 'park', 'wood', 'pitch', 'paving', 'water'];
 const NO_TREES = new Set(['pitch', 'paving', 'water']);
 
 function paint(ctx, data, field, s, mask) {
@@ -17,10 +17,9 @@ function paint(ctx, data, field, s, mask) {
   const ring = r => { ctx.moveTo(X(r[0][0]), Z(r[0][1])); for (const p of r) ctx.lineTo(X(p[0]), Z(p[1])); ctx.closePath(); };
   for (const k of AREA_ORDER) {
     if (mask && !NO_TREES.has(k)) continue;
-    for (const a of data.areas) if (a.k === k) {
+    for (const a of data.areas) if (a.k === k && (mask || !a.sharp)) {
       ctx.fillStyle = mask ? '#fff' : a.c || palette[k];
       ctx.beginPath(); a.rings.map(toPts).forEach(ring); ctx.fill('evenodd');
-      if (!mask && k === 'pitch') markings(ctx, toPts(a.rings[0]), a, s, X, Z, data.fields || []);
       if (!mask && a.strips) { // bands of paler stone, both ways: [colour, width, spacing, direction x, z]
         const [c, w, step, ux, uz] = a.strips, r = toPts(a.rings[0]), m = r.reduce((t, p) => [t[0] + p[0] / r.length, t[1] + p[1] / r.length], [0, 0]); ctx.save(); ctx.clip(); ctx.strokeStyle = c; ctx.lineWidth = w * s;
         for (const [dx, dz] of [[ux, uz], [-uz, ux]]) for (let q = -40; q <= 40; q += step) { const x = m[0] - dz * q, z = m[1] + dx * q; ctx.beginPath(); ctx.moveTo(X(x - dx * 60), Z(z - dz * 60)); ctx.lineTo(X(x + dx * 60), Z(z + dz * 60)); ctx.stroke(); }
@@ -41,35 +40,16 @@ function paint(ctx, data, field, s, mask) {
   }
 }
 
-// Court lines on hard courts, and the coloured edges of single fields (data/<name>-style.json "fields": the running
-// track around its infield, the hockey turf's border), matched by a point inside them.
-function markings(ctx, r, a, s, X, Z, fields) {
-  const inside = ([x, z]) => r.reduce((c, p, i) => { const q = r[(i + 1) % r.length]; return (p[1] > z) !== (q[1] > z) && x < (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1]) + p[0] ? !c : c; }, false);
-  const f = fields.find(f => inside(f.at)), size = Math.abs(r.reduce((t, p, i) => { const q = r[(i + 1) % r.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
-  if (f) {
-    ctx.save(); ctx.clip();
-    ctx.fillStyle = f.fill; ctx.fill();
-    for (const [w, c] of f.edge) { ctx.strokeStyle = c; ctx.lineWidth = 2 * w * s; ctx.stroke(); }
-    if (f.hockey) { // the playing lines: [centre x, z, direction x, z, length, width] in metres
-      const [cx, cz, ux, uz, L, W] = f.hockey, at = (p, q) => [X(cx + ux * p - uz * q), Z(cz + uz * p + ux * q)], line = (...P) => { ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(...at(...p)) : ctx.moveTo(...at(...p))); ctx.stroke(); };
-      ctx.strokeStyle = 'rgba(248,248,244,.95)'; ctx.lineWidth = 0.42 * s; line([-L / 2, -W / 2], [L / 2, -W / 2], [L / 2, W / 2], [-L / 2, W / 2], [-L / 2, -W / 2]);
-      for (const p of [-L / 4, 0, L / 4]) line([p, -W / 2], [p, W / 2]);
-      for (const e of [-1, 1]) line(...Array.from({ length: 25 }, (_, i) => { const a = Math.PI * i / 24; return [e * (L / 2 - Math.sin(a) * 14.6), Math.cos(a) * 16.4]; }));
-    }
-    ctx.restore();
-  } else if (a.c && parseInt(a.c.slice(5), 16) > parseInt(a.c.slice(1, 3), 16) + 15 && size > 120 && size < 320 && r.length <= 6) { // a tennis court
-    const L = i => Math.hypot(r[(i + 1) % r.length][0] - r[i][0], r[(i + 1) % r.length][1] - r[i][1]);
-    const k = r.map((_, i) => i).sort((i, j) => L(j) - L(i))[0], A = r[k], B = r[(k + 1) % r.length], w = size / L(k), l = L(k);
-    const u = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], c = r.reduce((t, p) => [t[0] + p[0] / r.length, t[1] + p[1] / r.length], [0, 0]);
-    const at = (p, q) => [X(c[0] + u[0] * p - u[1] * q), Z(c[1] + u[1] * p + u[0] * q)], line = (...P) => { ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(...at(...p)) : ctx.moveTo(...at(...p))); ctx.stroke(); };
-    ctx.strokeStyle = 'rgba(245,245,240,.85)'; ctx.lineWidth = 0.35 * s;
-    const h = l / 2 - 0.3, v = w / 2 - 0.3, i = v * 0.75, e = h * 0.54;
-    line([-h, -v], [h, -v], [h, v], [-h, v], [-h, -v]); line([-h, -i], [h, -i]); line([-h, i], [h, i]);
-    line([-e, -i], [-e, i]); line([e, -i], [e, i]); line([-e, 0], [e, 0]); line([0, -v], [0, v]);
-  }
+// Where no tree can stand, 1 px per metre: paths, roads, water, pitches, paving and buildings with a little room around.
+// The map draws the creek's banks loosely where a bridge lands: under the arches it is water all the way, and what the
+// style file calls dry is land.
+function amend(wet, w, d, field, data) {
+  const put = (r, v) => { const X = p => (p[0] - field.x0) / field.W * w, Z = p => (p[1] - field.z0) / field.D * d, xs = r.map(X), zs = r.map(Z), q = r.map(p => [X(p), Z(p)]);
+    for (let j = Math.max(0, Math.floor(Math.min(...zs))); j < Math.min(d, Math.max(...zs)); j++) for (let i = Math.max(0, Math.floor(Math.min(...xs))); i < Math.min(w, Math.max(...xs)); i++) { let on = false; for (let a = 0, b = q.length - 1; a < q.length; b = a++) if ((q[a][1] > j + 0.5) !== (q[b][1] > j + 0.5) && i + 0.5 < (q[b][0] - q[a][0]) * (j + 0.5 - q[a][1]) / (q[b][1] - q[a][1]) + q[a][0]) on = !on; if (on) wet[j * w + i] = v; } };
+  for (const r of data.dry || []) put(toPts(r.flat()), 0);
+  for (const b of data.bridges || []) if (b.wet) { const a = b.line[0], e = b.line[b.line.length - 1], L = Math.hypot(e[0] - a[0], e[1] - a[1]), x = (e[0] - a[0]) / L, z = (e[1] - a[1]) / L, P = (s, q) => [a[0] + x * s - z * q, a[1] + z * s + x * q]; put([P(b.wet[0], -b.l - 1), P(b.wet[1], -b.l - 1), P(b.wet[1], b.r + 1), P(b.wet[0], b.r + 1)], 255); }
 }
 
-// Where no tree can stand, 1 px per metre: paths, roads, water, pitches, paving and buildings with a little room around.
 export function treeMask(data, field) {
   const m = document.createElement('canvas'); m.width = Math.ceil(field.W); m.height = Math.ceil(field.D);
   const mc = m.getContext('2d', { willReadFrequently: true });
@@ -85,7 +65,7 @@ export function paintGround(data, field, renderer, litter = () => {}) {
   canvas.width = Math.ceil(field.W * s); canvas.height = Math.ceil(field.D * s);
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = palette.ground; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  paint(ctx, data, field, s, false);
+  paint(ctx, { ...data, paths: [], areas: data.areas.filter(a => a.k !== 'paving') }, field, s, false); // what has a sharp edge is drawn by layer.js
   // variation: big soft patches, then small dabs, both faint so the palette still reads
   const r = rng(1);
   for (let i = 0; i < canvas.width * canvas.height / 9000; i++) {
@@ -99,7 +79,6 @@ export function paintGround(data, field, renderer, litter = () => {}) {
     ctx.fillRect(r() * canvas.width, r() * canvas.height, 1 + r() * 2 * s, 1 + r() * 2 * s);
   }
   litter(ctx, x => (x - field.x0) * s, z => (z - field.z0) * s, s); // fallen leaves (trees.js)
-  paint(ctx, { ...data, areas: [] }, field, s, false);              // swept paths and roads stay clear of them
   const tex = new THREE.CanvasTexture(canvas); tex.flipY = false;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -109,11 +88,12 @@ export function paintGround(data, field, renderer, litter = () => {}) {
   // what the plows clear: roads, paths, steps and paving, 2 px per metre, and the same blurred (~4 m) to know its edges
   const w = Math.min(Q.plow, Math.ceil(field.W * 2)), d = Math.min(Q.plow, Math.ceil(field.D * 2)), c = document.createElement('canvas'); c.width = w; c.height = d;
   const pc = c.getContext('2d', { willReadFrequently: true }), k = w / field.W; pc.fillStyle = '#000'; pc.fillRect(0, 0, w, d);
-  paint(pc, { areas: data.areas.filter(a => a.k === 'paving'), paths: data.paths }, field, k, 'plow');
+  paint(pc, { areas: data.areas.filter(a => a.k === 'paving'), paths: data.paths.filter(p => !p.b) }, field, k, 'plow');
   const img = pc.getImageData(0, 0, w, d).data, plow = new Uint8Array(w * d); for (let i = 0; i < plow.length; i++) plow[i] = img[i * 4];
   // open water, less the bridges over it
   pc.fillStyle = '#000'; pc.fillRect(0, 0, w, d); paint(pc, { areas: data.areas.filter(a => a.k === 'water'), paths: [] }, field, k, 'plow');
   const im2 = pc.getImageData(0, 0, w, d).data, wet = new Uint8Array(w * d); for (let i = 0; i < wet.length; i++) wet[i] = Math.max(0, im2[i * 4] - plow[i]);
+  amend(wet, w, d, field, data);
   const q = 8, nw = Math.ceil(w / q), nd = Math.ceil(d / q), near = new Uint8Array(nw * nd);
   for (let j = 0; j < nd; j++) for (let i = 0; i < nw; i++) { let t = 0; for (let b = 0; b < q; b++) for (let a = 0; a < q; a++) t += plow[Math.min(d - 1, j * q + b) * w + Math.min(w - 1, i * q + a)]; near[j * nw + i] = t / (q * q); }
   const map = (a, W, H) => { const t = new THREE.DataTexture(a, W, H, THREE.RedFormat); t.unpackAlignment = 1; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };

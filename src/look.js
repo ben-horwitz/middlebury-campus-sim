@@ -19,7 +19,7 @@ export const palette = {
   base: '#9d988d',        // base course along the ground
   glass: '#3f4a55',       // window glass
   // ground paint
-  ground: '#5b6c39', grass: '#596d38', park: '#586b38', wood: '#575a36', pitch: '#4f6e34',
+  ground: '#5b6c39', grass: '#596d38', park: '#586b38', field: '#6b6c3c', wood: '#575a36', pitch: '#4f6e34',
   water: '#3f5560', path: '#a9a49a', road: '#5f6062', steps: '#aaa59b', paving: '#6a6a6a',
 };
 

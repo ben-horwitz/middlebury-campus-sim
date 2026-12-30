@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { makeHeightField, buildTerrain, buildGrass } from './terrain.js';
 import { buildWilds, edgeTrees, horizonHeight } from './wilds.js';
 import { paintGround, treeMask } from './ground.js';
+import { buildLayer, readFields } from './layer.js';
 import { buildBuildings } from './buildings.js';
 import { placeTrees, paintLitter, buildTrees } from './trees.js';
 import { buildSky, buildHorizon } from './sky.js';
@@ -18,6 +19,7 @@ import { createTouch } from './touch.js';
 import { Q, TOUCH } from './quality.js';
 import { createPlayer } from './player.js';
 import { installDebug } from './debug.js';
+import { buildStructures, buildDecks } from './built.js';
 import { LANDMARKS, buildLandmarks } from './landmarks/index.js';
 import { toPts, inside, area } from './geom.js';
 
@@ -50,7 +52,7 @@ async function main() {
   bar(0.02, `Loading ${name}`);
   const optional = f => fetch(`data/${encodeURIComponent(name)}-${f}.json`).then(r => (r.ok ? r.json() : null)).catch(() => null);
   const [data, style, horizon] = await Promise.all([load(name), optional('style'), optional('horizon')]);
-  if (style) { data.fields = style.fields; data.areas.push(...style.paving || []); }
+  if (style) { Object.assign(data, style.ground); data.areas.push(...style.paving || []); } readFields(data);
   for (const e of style?.shores || []) for (const w of data.areas) if (w.k === 'water') w.rings = w.rings.map((r, i) => i && inside([toPts(r)], ...e.at) ? e.ring : r); // islands redrawn from the aerial
   if (style) for (const b of data.buildings) { const { name: _, ...s } = style.buildings[b.id] || {}; b.style = s; if (s.towers) b.towers = s.towers; }
   const credits = [...(data.credits || []), ...(horizon?.credit ? [horizon.credit] : [])];
@@ -63,23 +65,23 @@ async function main() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
 
   bar(0.45, 'Buildings'); await tick();
-  const field = makeHeightField(data.terrain), { heightAt } = field;
-  const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS)));
+  const field = makeHeightField(data.terrain), { heightAt } = field, box = [field.x0, field.z0, field.x0 + field.W, field.z0 + field.D];
+  const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS)), kit => buildStructures(data, heightAt, kit));
   const landmarks = buildLandmarks(buildings.records, heightAt);
 
   bar(0.6, 'Ground'); await tick();
   let pts = [];
   const ground = paintGround(data, field, renderer, (...a) => { pts = placeTrees(data, buildings, { blocked: treeMask(data, field) }); paintLitter(pts)(...a); });
-  const terrain = buildTerrain(field, ground, !horizon), grass = buildGrass();
+  const past = horizon && horizonHeight(horizon), terrain = buildTerrain(field, ground, past), layer = buildLayer(data, field, renderer), grass = buildGrass();
 
   bar(0.75, 'Growing trees'); await tick();
-  const past = horizon ? horizonHeight(horizon) : heightAt, trees = buildTrees(horizon ? [...pts, ...edgeTrees(horizon)] : pts, (x, z) => Math.max(Math.abs(x), Math.abs(z)) > 803 ? past(x, z) : heightAt(x, z), renderer), sky = buildSky(), far = horizon && buildHorizon(horizon);
+  const trees = buildTrees(horizon ? [...pts, ...edgeTrees(horizon, box)] : pts, (x, z) => past && (x < box[0] - 3 || x > box[2] + 3 || z < box[1] - 3 || z > box[3] + 3) ? past(x, z) : heightAt(x, z), renderer), sky = buildSky(), far = horizon && buildHorizon(horizon, box);
   const snow = createSnow({ field, ground, heightAt });
-  scene.add(sky.mesh, terrain, buildings.group, landmarks.group, trees.group, grass, ...snow.group); if (far) scene.add(far, buildWilds(horizon));
+  scene.add(sky.mesh, terrain, buildDecks(data), buildings.group, landmarks.group, trees.group, grass, ...snow.group); if (far) scene.add(far, buildWilds(horizon, box));
   for (const [x, z, h, k] of pts) { const y = heightAt(x, z); buildings.solids.addTrunk(x, z, Math.min(0.55, 0.05 + h * 0.016) * (k === 'p' ? 0.9 : 1), y - 1, y + h * 0.5); } // about as thick as they are drawn
   bar(0.9, 'Light'); await tick();
 
-  const player = createPlayer({ camera, dom: canvas, heightAt, solids: buildings.solids, snow });
+  const player = createPlayer({ camera, dom: canvas, heightAt, solids: buildings.solids, snow, bound: box });
   scene.add(player.rig); const touch = createTouch({ dom: canvas, player }); if (TOUCH) document.body.classList.add('touch');
   const shadows = createShadows({ renderer, scene, player: player.rig, onPass: trees.forShadow, hide: [sky.mesh, terrain, grass, ...snow.group, ...(far ? [far] : [])] });
 
@@ -96,7 +98,7 @@ async function main() {
   const as = who => { player.become(who); for (const b of document.querySelectorAll('[data-as]')) b.setAttribute('aria-pressed', String(b.dataset.as === player.state.who)); };
   for (const b of document.querySelectorAll('[data-as]')) b.addEventListener('click', () => { as(b.dataset.as); canvas.focus(); });
   addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat && !e.ctrlKey && !e.metaKey) as(player.state.who === 'panther' ? 'rider' : 'panther'); });
-  const query = new URLSearchParams(location.search), asked = query.get('season'); as(query.get('as') || 'panther'); choose(asked in SEASONS ? asked : 'fall');
+  const query = new URLSearchParams(location.search), asked = query.get('season'); as(query.get('as') || 'panther'); choose(asked in SEASONS ? asked : 'winter');
 
   // spawn at the campus's start point (else the origin), or the nearest point to it outside every building (spiral search)
   const start = SPAWN[name] || { x: 0, z: 0, yaw: 0 };
@@ -150,7 +152,7 @@ async function main() {
     if (Math.abs(want - over) > 0.004) { over = want; setWeather(over); }
     // shadows follow you; from the air, the ground you are looking at
     if (walking) focus.copy(player.pos); else { camera.getWorldDirection(aim); const t = aim.y < -0.05 ? Math.min(160, (camera.position.y - heightAt(camera.position.x, camera.position.z)) / -aim.y) : 60; focus.copy(camera.position).addScaledVector(aim, t); focus.y = heightAt(focus.x, focus.z); }
-    shadows.update(focus, player.rig.visible); trees.select(camera);
+    layer.follow(camera, heightAt(camera.position.x, camera.position.z)); shadows.update(focus, player.rig.visible); trees.select(camera);
     place(performance.now());
     renderer.render(scene, camera);
   };

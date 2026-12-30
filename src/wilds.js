@@ -9,7 +9,7 @@ const fbm = (x, z) => vn(x, z) * 0.5 + vn(x * 2.03 + 17, z * 2.03 + 17) * 0.27 +
 const FALL = ['#8a4a22', '#96602a', '#7a3a20', '#6e6a34', '#5c6a34', '#4f5f30', '#a07a32', '#8c2f22', '#6f5a30', '#a8872f'].map(c => new THREE.Color(c)), FIR = new THREE.Color('#24382a');
 
 const wooded = (x, y, z) => fbm(x / 420, z / 420) * 0.62 + Math.min(0.5, Math.max(0, y / 260)) + (fbm(x / 34, z / 34) - 0.5) * 0.12 > 0.31 || vn(x / 46, z / 46) * vn(x / 17 + 9, z / 17) > 0.40;
-const evergreen = (x, z, r) => fbm(x / 150 + 50, z / 150 + 50) + r * 0.35 > 0.76, SEAM = 1130;
+const evergreen = (x, z, r) => fbm(x / 150 + 50, z / 150 + 50) + r * 0.35 > 0.76, SEAM = 330, past = (x, z, b) => Math.max(b[0] - x, x - b[2], b[1] - z, z - b[3]); // how far outside the mapped rectangle
 
 export function horizonHeight(H) {
   const { r, n, h } = H; return (x, z) => { // the horizon mesh, as it is drawn
@@ -20,21 +20,21 @@ export function horizonHeight(H) {
 }
 
 // Just past the edge you can walk right up to them, so there they are the campus's own trees: [x, z, height, species].
-export function edgeTrees(H) {
+export function edgeTrees(H, box) {
   const heightAt = horizonHeight(H), pts = []; let seed = 11; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let t = 0; pts.length < Q.edge && t < Q.edge * 12; t++) {
-    const x = (rand() * 2 - 1) * SEAM, z = (rand() * 2 - 1) * SEAM; if (Math.max(Math.abs(x), Math.abs(z)) < 806 || !wooded(x, heightAt(x, z), z)) continue;
+  for (let t = 0; pts.length < Q.edge && t < Q.edge * 20; t++) {
+    const x = box[0] - SEAM + rand() * (box[2] - box[0] + 2 * SEAM), z = box[1] - SEAM + rand() * (box[3] - box[1] + 2 * SEAM); if (past(x, z, box) < 6 || !wooded(x, heightAt(x, z), z)) continue;
     pts.push([x, z, 9 + rand() * 10, evergreen(x, z, rand()) ? 'p' : 'mmraoebom'[Math.floor(rand() * 9)]]);
   }
   return pts;
 }
 
-export function buildWilds(H) {
+export function buildWilds(H, box) {
   const heightAt = horizonHeight(H);
   let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const S = 16, sectors = Array.from({ length: S }, () => []), c = new THREE.Color(); let left = Q.wilds;
   for (let tries = 0; left > 0 && tries < Q.wilds * 14; tries++) {
-    const a = rand() * Math.PI * 2, d = SEAM * Math.pow(3.1, Math.pow(rand(), 0.8)), x = Math.sin(a) * d, z = -Math.cos(a) * d;
+    const a = rand() * Math.PI * 2, d = 1130 * Math.pow(3.3, Math.pow(rand(), 0.8)), x = Math.sin(a) * d + (box[0] + box[2]) / 4, z = -Math.cos(a) * d + (box[1] + box[3]) / 4; if (past(x, z, box) < SEAM) continue;
     const y = heightAt(x, z); if (!wooded(x, y, z)) continue;
     const fir = evergreen(x, z, rand()), H0 = (fir ? 11 : 9) + rand() * 9; c.copy(fir ? FIR : FALL[Math.floor(rand() * FALL.length)]).multiplyScalar(0.8 + rand() * 0.4);
     sectors[Math.floor((Math.atan2(x, z) / (Math.PI * 2) + 1) % 1 * S)].push(x, y - 0.6, z, H0, c.r, c.g, c.b, fir ? 1 : 0); left--;

@@ -194,12 +194,17 @@ function material(map) {
 }
 
 export function placeTrees(data, buildings, ground) { // [x, z, height, species letter]
+  const clear = [...(data.solar || []).flatMap((v, i, a) => i % 3 ? [] : [[v, a[i + 1], 6.5]]), ...(data.courts || []).filter(c => !c.bare).map(c => [...c.at, 21]), ...(data.clear || [])];
+  for (const b of data.bridges || []) for (let i = 0; i + 1 < b.line.length; i++) { const p = b.line[i], q = b.line[i + 1], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 4); for (let k = 0; k <= n; k++) clear.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n, b.r + 1.5]); }
+  const wallAt = (x, z) => { let best = 99; const seen = new Set(); for (const dx of [-7, 0, 7]) for (const dz of [-7, 0, 7]) for (const b of buildings.grid.at(x + dx, z + dz)) { if (seen.has(b)) continue; seen.add(b); const r = b.rings[0]; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length], ex = q[0] - p[0], ez = q[1] - p[1], t = Math.min(1, Math.max(0, ((x - p[0]) * ex + (z - p[1]) * ez) / (ex * ex + ez * ez || 1))); best = Math.min(best, Math.hypot(x - p[0] - ex * t, z - p[1] - ez * t)); } } return best; };
+  const fit = (x, z, h, kind) => { // a crown stops at a wall: grow it smaller there, or not at all
+    if (clear.some(c => Math.hypot(x - c[0], z - c[1]) < c[2])) return 0; const D = wallAt(x, z); if (D < 1.3) return 0; const room = D + 0.7; let k = h; while (k > h * 0.45 && spread(kind, k) > room) k *= 0.92; return spread(kind, k) > room + 0.6 ? 0 : k; };
   const r = rng(42), pts = [], L = data.lidar, solid = (x, z) => buildings.grid.at(x, z).some(b => inside(b.rings, x, z));
   if (L?.trees) { // the scan sees treetops; a trunk stands on the nearest clear ground under its crown, or there is none
     for (let i = 0, k = 0; i < L.trees.length; i += 4, k++) {
       const [x, z, h] = [L.trees[i], L.trees[i + 1], L.trees[i + 2]], kind = L.sp?.[k] || (L.trees[i + 3] ? 'p' : 'm'), far = Math.max(1.5, spread(kind, h)); let at = ground.blocked(x, z) ? null : [x, z];
       for (let d = 0.75; !at && d <= far; d += 0.75) for (let a = 0; a < 12; a++) { const px = x + Math.cos(a * 0.5236) * d, pz = z + Math.sin(a * 0.5236) * d; if (!ground.blocked(px, pz)) { at = [px, pz]; break; } }
-      if (at) pts.push([at[0], at[1], h, kind]);
+      const g = at && fit(at[0], at[1], h, kind); if (g) pts.push([at[0], at[1], g, kind]);
     }
     return pts;
   }

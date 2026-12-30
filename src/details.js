@@ -113,7 +113,7 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind, she
       for (let k = 0; y0 + k * 0.46 < y1; k++) { const y = y0 + k * 0.46, l = k % 2 ? 0.8 : 0.5, m = 1.3 - l; A.box(-0.04, l, y, y + 0.43, -0.2, 0.045, c); P.box(-m, 0.04, y, y + 0.43, -0.2, 0.045, c); } }); },
     bracket(o, F) { const { w, h, y, d } = o; F.box(-w / 2, w / 2, y - h * 0.4, y, 0, d, T); F.box(-w / 2, w / 2, y - h, y - h * 0.4, 0, d * 0.45, T); }, // under a deep eave
     pane(o, F) { const { w, h, y } = o, d = o.d || 0; F.box(-w / 2 - 0.1, w / 2 + 0.1, y - 0.1, y + h + 0.1, d, d + 0.06, o.col ? rgb(o.col) : T); F.glass(0, w, y, h, d + 0.075, o.type ?? 3); }, // one window with its frame
-    box(o, F) { const { w, y, d = 0.3 } = o; F.box(-w / 2, w / 2, y[0], y[1], o.d0 || 0, d, rgb(o.col), o.mat ?? N); }, // a plain block on the wall: a pier, a panel, a frame
+    box(o, F) { const { w, y, d = 0.3 } = o; F.box(-w / 2, w / 2, y[0], y[1], o.d0 || 0, d, rgb(o.col), o.stone ? 1.3 : N); }, // a plain block on the wall: a pier, a panel, a frame
     garage(o, F) { const W = 2.6, c = T.map(v => v * 0.9); for (let i = 0; i < o.n; i++) { const s = (i - (o.n - 1) / 2) * (W + 0.45); F.box(s - W / 2 - 0.14, s + W / 2 + 0.14, o.y, o.y + 2.3, 0, 0.05, T); for (let k = 0; k < 4; k++) F.box(s - W / 2, s + W / 2, o.y + 0.02 + k * 0.54, o.y + 0.52 + k * 0.54, 0, 0.085, c); } },
     porch(o, F) { // a verandah: posts, a rail and a shed roof
       const { w, h = 2.6, y = 0.5, d = 2.4 } = o, n = o.n || Math.max(2, Math.round(w / 2.6)); F.box(-w / 2, w / 2, -0.4, y, 0, d, STEP); for (let i = 0; i < n; i++) { const s = -w / 2 + 0.15 + (w - 0.3) * i / (n - 1); F.box(s - 0.1, s + 0.1, y, y + h, d - 0.3, d - 0.1, T); F.block(s - 0.1, s + 0.1, y, y + h, d - 0.3, d - 0.1); }
@@ -121,5 +121,5 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind, she
       for (let k = 0; k < 4; k++) F.block(-w / 2 - 0.3, w / 2 + 0.3, y + h, y + h + 1.1 - 0.78 * k / 4, (d + 0.3) * k / 4, (d + 0.3) * (k + 1) / 4); // the roof, in four treads
     },
   };
-  for (const o of list) { const F = o.is === 'band' || o.is === 'quoins' ? null : spot(o); if (F || o.is === 'band' || o.is === 'quoins') make[o.is](o, F); }
+  for (let o of list) { if (o.abs !== undefined) { const k = o.abs - base; o = { ...o, y: Array.isArray(o.y) ? o.y.map(v => v + k) : (o.y || 0) + k }; } const F = o.is === 'band' || o.is === 'quoins' ? null : spot(o); if (F || o.is === 'band' || o.is === 'quoins') make[o.is](o, F); }
 }
