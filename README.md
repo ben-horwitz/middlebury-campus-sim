@@ -1,4 +1,4 @@
-# Middlebury Campus Walk (unofficial)
+# Middlebury Simulation (unofficial)
 
 A walkable 3D model of the Middlebury College campus in Vermont that runs in the browser.
 
