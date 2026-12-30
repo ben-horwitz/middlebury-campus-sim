@@ -59,4 +59,5 @@ for lot, name in lots:
         row(A, B, 0.15)
     print(name, round(area(lot[0])), 'm2', len(taken) - before, 'spaces')
 for h in S['ground'].get('stallsByHand', []): rows += h['rows']  # lots laid out by hand from the aerial
+rows = [r for r in rows if not any(x0 < r[0] < x1 and z0 < r[1] < z1 for x0, z0, x1, z1 in S['ground'].get('noStalls', []))]  # paved, but nobody parks there
 S['ground']['stalls'] = rows; json.dump(S, open(f'data/{a.name}-style.json', 'w'), separators=(',', ':'), ensure_ascii=False); print(len(rows), 'rows', sum(r[4] for r in rows), 'spaces')
