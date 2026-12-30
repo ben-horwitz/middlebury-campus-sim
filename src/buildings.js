@@ -311,7 +311,7 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     const B = chunks.get(key), j = hash(b.id);
     drawn.push([B, B.P.length, rec, b.style?.parts ? outlines(b.style.parts, base) : b.boxes ? [rings, ...outlines(b.boxes.map(q => ({ box: q, y: [base, q[6]] })), base)] : [rings, ...outlines(b.style?.add || [], base)]]); B.solid = (ring, y0, y1) => solids.add([ring], y0, y1);
     // facade grammar: floor height from levels, window size and rhythm varied per building
-    const small = SMALL.has(b.kind) || (b.h < 11 && area(outer) < 330);
+    const small = SMALL.has(b.kind) || (b.h < 11 && area(outer) < 330) || (!b.style?.mat && !b.style?.parts && area(outer) < 700); // this town builds its houses in wood
     // material: the building's own entry, else clapboard for houses and limestone for everything larger
     const own = b.style || {}, mat = own.mat || (small ? 'clapboard' : 'stone');
     new THREE.Color(own.wall || (small ? palette.houses[Math.floor(hash(b.id + 'c') * palette.houses.length)] : palette.wall)).getHSL(hsl);
@@ -323,8 +323,12 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     style.win = [w.h ?? (small ? 1.5 : Math.min(1.85, floor * 0.52)), w.sill ?? (small ? 0.85 : 1.0), (w.type ?? (small ? 3 : 0)) + 10 * (w.gtype ?? 0) + (w.pairs ? 100 : 0), w.lift ?? 0, w.gh ?? 0, w.gsill ?? 0];
     const cornice = small ? rgb(palette.trim) : rgb(own.cornice || palette.trim, own.cornice ? 1 : 0.93);
 
+    if (small && !own.parts && !b.boxes && !b.faces && !b.roof && b.eave === undefined && area(outer) > 25 && !b.towers) b.roof = 'gabled'; // not in the scan: a plain gable is likelier than a flat top
+    const plain = small && !b.style?.name && !own.parts && !own.deco, shell = plain && !b.boxes && !b.faces && b.roof && rings.length === 1 ? obb(outer) : null; let homely = b.boxes;
+    if (shell && area(outer) / shell[6] > 0.72) { const t = b.roof === 'gabled2', e = b.eave !== undefined ? Math.max(base + 1.5, Math.min(b.eave, top - 0.3)) : top - Math.min(shell[5] / 2 * 0.7, H * 0.45);
+      homely = [t ? [shell[0], shell[1], -shell[3], shell[2], shell[5], shell[4], e, top, false] : [...shell.slice(0, 6), e, top, b.roof !== 'gabled']]; }
     if (own.deco) decorate(B, own.deco, rings, base, wall, roofCol, rgb, style, FACADE);
-    else if (!b.style?.name && !b.style?.parts && b.boxes && small) decorate(B, homes(b, base, style), rings, base, wall, roofCol, rgb, style, FACADE);
+    else if (plain && homely) decorate(B, homes({ ...b, boxes: homely }, base, style), rings, base, wall, roofCol, rgb, style, FACADE);
     if (!own.parts && b.boxes) { // a house: a few wings, each with its own plain roof
       const boxes = b.boxes.map(([x, z, ux, uz, l, w, e, r, hip]) => ({ box: [x, z, ux, uz, l, w], y: [foot, Math.max(e, base + 1.8)], ridge: Math.max(r, base + 2.1), shape: hip ? 'hipped' : 'gabled', win: 1 }));
       parts(B, boxes, base, style, FACADE, foot, [wall, roofCol, FACADE, small ? 0.22 : 0.4]); continue;

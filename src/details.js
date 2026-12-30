@@ -94,6 +94,7 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind) {
     band(o) { for (const e of edges) if (e.L > 0.4) { const F = frame(e.a, e.r, e.n), d = o.out || 0.09; F.box(-d, e.L + d, o.y, o.y + (o.h || 0.28), -0.1, d, o.col ? rgb(o.col) : T); } },
     quoins(o) { const c = o.col ? rgb(o.col) : T, [y0, y1] = o.y; edges.forEach((e, i) => { const p = edges[(i + edges.length - 1) % edges.length]; if (e.L < 1.6 || p.L < 1.6 || p.n[0] * e.r[0] + p.n[1] * e.r[1] > -0.6) return; const A = frame(e.a, e.r, e.n), P = frame(p.b, p.r, p.n);
       for (let k = 0; y0 + k * 0.46 < y1; k++) { const y = y0 + k * 0.46, l = k % 2 ? 0.8 : 0.5, m = 1.3 - l; A.box(-0.04, l, y, y + 0.43, -0.2, 0.045, c); P.box(-m, 0.04, y, y + 0.43, -0.2, 0.045, c); } }); },
+    bracket(o, F) { const { w, h, y, d } = o; F.box(-w / 2, w / 2, y - h * 0.4, y, 0, d, T); F.box(-w / 2, w / 2, y - h, y - h * 0.4, 0, d * 0.45, T); }, // under a deep eave
     pane(o, F) { const { w, h, y } = o; F.box(-w / 2 - 0.1, w / 2 + 0.1, y - 0.1, y + h + 0.1, 0, 0.06, T); F.glass(0, w, y, h, 0.075, 3); }, // one window with its frame
     garage(o, F) { const W = 2.6, c = T.map(v => v * 0.9); for (let i = 0; i < o.n; i++) { const s = (i - (o.n - 1) / 2) * (W + 0.45); F.box(s - W / 2 - 0.14, s + W / 2 + 0.14, o.y, o.y + 2.3, 0, 0.05, T); for (let k = 0; k < 4; k++) F.box(s - W / 2, s + W / 2, o.y + 0.02 + k * 0.54, o.y + 0.52 + k * 0.54, 0, 0.085, c); } },
     porch(o, F) { // a verandah: posts, a rail and a shed roof
