@@ -133,7 +133,7 @@ async function main() {
 
   // place names, at most 4 times a second: the first building in the direction you look (within 150 m), else the
   // smallest named area you are standing in
-  const named = data.areas.filter(a => a.name).map(a => ({ name: a.name, rings: a.rings.map(toPts) })).map(a => ({ ...a, size: Math.abs(area(a.rings[0])) })).sort((a, b) => a.size - b.size);
+  const named = data.areas.filter(a => a.name).map(a => ({ name: a.name, rings: a.rings.map(toPts) })).concat(data.stadium ? [{ name: 'Alumni Stadium', rings: [[[-280, 766], [-245.5, 766], [-245.5, 857], [-280, 857]]] }] : []).map(a => ({ ...a, size: Math.abs(area(a.rings[0])) })).sort((a, b) => a.size - b.size);
   const ahead = p => {
     const dx = -Math.sin(player.state.camYaw), dz = -Math.cos(player.state.camYaw);
     for (let d = 1; d < 150; d += 1.5) {
