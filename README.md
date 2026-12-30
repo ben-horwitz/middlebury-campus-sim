@@ -91,6 +91,7 @@ included in this project.
 steps. It first drops the echoes that came from leaves above a roof, and it fits houses with a few simple gabled or hipped
 wings. `data/middlebury-style.json` then says what photographs show and a scan cannot: wall material, window size and
 rhythm (`win`), doors, columns, chimneys, dormers and cupolas (`deco`, drawn by `src/details.js`), and whole wings built by
-hand (`parts`). Halls without an entry have typical windows for their size, which are a guess.
+hand (`parts`). Halls without an entry have typical windows for their size, which are a guess. Ordinary houses also get a front door
+toward the nearest road, and some a porch or chimney, by rule (`src/homes.js`): plausible, but not a record of any real house.
 
 `src/solids.js` makes everything drawn solid: walls, roofs, stairs, columns and tree trunks. You can land on roofs.

@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { U, LIGHT, FOG, palette } from './look.js';
 import { createSolids, roofMap } from './solids.js';
+import { createHomes } from './homes.js';
 import { decorate } from './details.js';
 import { toPts, hash, area, Grid } from './geom.js';
 
@@ -108,6 +109,9 @@ function pitchedRoof(B, box, shape, eave, rise, wallCol, roofCol, base, run, kin
     B.tri([[a], [b], [c]], n.toArray(), roofCol);
     if (c !== d) B.tri([[a], [c], [d]], n.toArray(), roofCol);
   };
+  if (B.solid && L0 > 2 && W0 > 2 && shape !== 'deck') { // the eaves stick out past the walls
+    const c = (s, t) => { const q = at(s, t, 0); return [q[0], q[2]]; }, r = [c(-L, -W), c(L, -W), c(L, W), c(-L, W)]; B.solid(r, eave + yE - 0.05, eave + 0.12);
+  }
   if (shape === 'deck') { // steep slopes up to a flat top, `run` metres in from the walls
     if (ends) { // stone end walls instead of slopes at the two ends
       const w = W0 / 2 - run, o = rise * ov / run;
@@ -282,7 +286,7 @@ function slab(B, a, b, n, y0, y1, d, col, base) {
 export function buildBuildings(data, heightAt, skip = new Set()) {
   const chunks = new Map(), grid = new Grid(16), records = [], solids = createSolids(), drawn = [];
   let extruded = 0;
-  const hsl = {};
+  const hsl = {}, homes = createHomes(data.paths, heightAt, hash);
   for (const b of data.buildings) {
     const rings = b.rings.map(toPts), outer = rings[0];
     // level pad: median ground along the outline (sampled every ~4 m)
@@ -320,6 +324,7 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     const cornice = small ? rgb(palette.trim) : rgb(own.cornice || palette.trim, own.cornice ? 1 : 0.93);
 
     if (own.deco) decorate(B, own.deco, rings, base, wall, roofCol, rgb, style, FACADE);
+    else if (!b.style?.name && !b.style?.parts && b.boxes && small) decorate(B, homes(b, base, style), rings, base, wall, roofCol, rgb, style, FACADE);
     if (!own.parts && b.boxes) { // a house: a few wings, each with its own plain roof
       const boxes = b.boxes.map(([x, z, ux, uz, l, w, e, r, hip]) => ({ box: [x, z, ux, uz, l, w], y: [foot, Math.max(e, base + 1.8)], ridge: Math.max(r, base + 2.1), shape: hip ? 'hipped' : 'gabled', win: 1 }));
       parts(B, boxes, base, style, FACADE, foot, [wall, roofCol, FACADE, small ? 0.22 : 0.4]); continue;

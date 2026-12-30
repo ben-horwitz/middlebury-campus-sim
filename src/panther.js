@@ -78,7 +78,7 @@ export function createPanther(onStep) {
   const plush = solidMaterial(0), shiny = solidMaterial(0.55), C = Object.fromEntries(Object.entries({ FUR, DEEP, PALE, NAVY, WHITE }).map(([k, v]) => [k, new THREE.Color(v)])), ix = (...l) => new Set(l.map(g => g.userData.i));
   const HEAD = ix(head), TRUNK = ix(pelvis, torso), UPPER = ix(...arms.map(a => a.upper)), HAND = ix(...arms.map(a => a.hand)), FOOT = ix(...legs.map(l => l.foot)), TAIL = ix(...tail.slice(6)), step = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const api = buildSkin({
-      rig, bones, flesh, mat: plush, cell: 0.0175, lo: [-0.80, -0.04, -0.40], n: [92, 112, 84], soft: () => 0.035,
+      rig, bones, flesh, mat: plush, cell: 0.0175, lo: [-0.80, -0.04, -0.40], n: [92, 112, 84], soft: () => 0.035, mellow: 6,
       colour(tone, b, p, q) {
         tone.copy(C.FUR);
         if (HEAD.has(b)) { const m = Math.hypot(q.x / 0.175, (q.y - 0.055) / 0.150, (q.z + 0.27) / 0.150); tone.lerp(C.PALE, 1 - step(0.92, 1.06, m)); const e = Math.hypot((Math.abs(q.x) - 0.218) / 0.060, (q.y - 0.445) / 0.066); if (q.z < 0.02 && q.y > 0.36) tone.lerp(C.DEEP, 1 - step(0.8, 1.05, e)); }

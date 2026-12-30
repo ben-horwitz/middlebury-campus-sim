@@ -4,7 +4,7 @@
 // flesh: { b: bone, a, c: ends in the bone's space, ra, rb: radii, w: sideways stretch, k: how softly it melts in }
 import * as THREE from 'three';
 
-export function buildSkin({ rig, bones, flesh, mat, cell: C, lo, n, soft, colour }) {
+export function buildSkin({ rig, bones, flesh, mat, cell: C, lo, n, soft, colour, mellow = 0 }) {
   rig.updateMatrixWorld(true);
   const rest = bones.map(b => b.matrixWorld.clone().invert()), prims = flesh.map(f => ({ ...f, a: new THREE.Vector3(...f.a).applyMatrix4(bones[f.b].matrixWorld), c: new THREE.Vector3(...f.c).applyMatrix4(bones[f.b].matrixWorld) }));
   const dist = (f, x, y, z) => { const w = 1 / f.w, ax = f.a.x, dx = f.c.x - ax, dy = f.c.y - f.a.y, dz = f.c.z - f.a.z, px = x - ax, py = y - f.a.y, pz = z - f.a.z, t = Math.max(0, Math.min(1, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz))), ex = (px - dx * t) * w, ey = py - dy * t, ez = pz - dz * t; return Math.sqrt(ex * ex + ey * ey + ez * ez) - f.ra - (f.rb - f.ra) * t; };
@@ -32,6 +32,10 @@ export function buildSkin({ rig, bones, flesh, mat, cell: C, lo, n, soft, colour
     const near = new Map(); for (const f of prims) near.set(f.b, Math.min(near.get(f.b) ?? 9, dist(f, x, y, z))); const best = [...near].sort((a, b) => a[1] - b[1]).slice(0, 4), [b0, d0] = best[0]; let sum = 0;
     best.forEach(([b, d], q) => { const w = Math.exp(-(d - d0) / soft(b0)); who[v * 4 + q] = b; how[v * 4 + q] = w; sum += w; }); for (let q = 0; q < 4; q++) how[v * 4 + q] /= sum;
     colour(tone, b0, p3.set(x, y, z), q3.copy(p3).applyMatrix4(rest[b0])); col.set([tone.r, tone.g, tone.b], v * 3); // the point in the standing pose, and in its bone's space
+  }
+  for (let k = 0; k < mellow; k++) { // even out the shading over the seams between the capsules
+    const m = n0.slice(); for (let t = 0; t < I.length; t += 3) for (let q = 0; q < 3; q++) { const a = I[t + q] * 3, b = I[t + (q + 1) % 3] * 3; for (let e = 0; e < 3; e++) { m[a + e] += n0[b + e] * 0.35; m[b + e] += n0[a + e] * 0.35; } }
+    for (let v = 0; v < m.length; v += 3) { const l = Math.hypot(m[v], m[v + 1], m[v + 2]) || 1; n0[v] = m[v] / l; n0[v + 1] = m[v + 1] / l; n0[v + 2] = m[v + 2] / l; }
   }
   const geo = new THREE.BufferGeometry(), posA = new THREE.BufferAttribute(p0.slice(), 3).setUsage(THREE.DynamicDrawUsage), nrmA = new THREE.BufferAttribute(n0.slice(), 3).setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('position', posA); geo.setAttribute('normal', nrmA); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(I);

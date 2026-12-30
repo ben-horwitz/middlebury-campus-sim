@@ -81,10 +81,15 @@ export function createPlayer({ camera, dom, heightAt, solids, bound = EDGE, snow
     move.copy(dir).multiplyScalar(ahead).addScaledVector(right, side);
     move.y += (keys.has('Space') || keys.has('KeyE') || st.up ? 1 : 0) - (keys.has('KeyC') || keys.has('KeyQ') || st.down ? 1 : 0);
     if (move.lengthSq() > 1) move.normalize(); move.multiplyScalar(st.flySpeed * (st.sprint ? 2.5 : 1) * dt);
-    const eye = { x: pos.x, y: pos.y + EYE, z: pos.z }; if (solids.hit(eye.x, eye.y, eye.z, HULL * 0.8)) eye.y += 0.6; else solids.glide(eye, move.x, move.y, move.z, HULL); pos.set(eye.x, eye.y - EYE, eye.z);
-    pos.x = Math.min(1500, Math.max(-1500, pos.x)); pos.z = Math.min(1500, Math.max(-1500, pos.z));
-    const g = heightAt(pos.x, pos.z);
-    pos.y = Math.min(g + CEILING, Math.max(g + 0.5, pos.y));
+    // every move is checked, the lift over rising ground included; a move that would end inside something is not made
+    const inside = (x, y, z) => solids.hit(x, y + EYE, z, HULL * 0.8), over = (x, y, z) => { const g = heightAt(x, z); return Math.min(g + CEILING, Math.max(g + 0.5, y)); };
+    if (inside(pos.x, pos.y, pos.z)) { // only after arriving somewhere tight: out by the nearest clear way
+      out: for (let d = 0.3; d < 12; d += 0.3) for (const [x, y, z] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0.7, 0.7, 0], [-0.7, 0.7, 0], [0, 0.7, 0.7], [0, 0.7, -0.7]]) { const X = pos.x + x * d, Z = pos.z + z * d, Y = over(X, pos.y + y * d, Z); if (!inside(X, Y, Z)) { pos.set(X, Y, Z); break out; } }
+    } else {
+      const eye = { x: pos.x, y: pos.y + EYE, z: pos.z }; solids.glide(eye, move.x, move.y, move.z, HULL);
+      const x = Math.min(1500, Math.max(-1500, eye.x)), z = Math.min(1500, Math.max(-1500, eye.z)), y = over(x, eye.y - EYE, z);
+      if (!inside(x, y, z)) pos.set(x, y, z); else { const up = over(pos.x, eye.y - EYE, pos.z); if (!inside(pos.x, up, pos.z)) pos.y = up; }
+    }
     rig.visible = false; // first person: nothing between you and the campus
     camera.position.set(pos.x, pos.y + EYE, pos.z);
     camera.lookAt(camera.position.x + dir.x, camera.position.y + dir.y, camera.position.z + dir.z);

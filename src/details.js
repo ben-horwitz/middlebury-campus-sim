@@ -44,7 +44,7 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind) {
     const disc = (s, d, r0, y, c, sides = 10, turn = 0) => { for (let i = 0; i < sides; i++) { const p = (i + turn) / sides * 2 * Math.PI, q = (i + 1 + turn) / sides * 2 * Math.PI; B.tri([[at(s, y, d), [0, y]], [at(s + Math.cos(p) * r0, y, d + Math.sin(p) * r0), [0, y]], [at(s + Math.cos(q) * r0, y, d + Math.sin(q) * r0), [0, y]]], [0, 1, 0], c, [99, N]); } };
     // glazing: one window drawn by the facade shader on its own small quad
     const glass = (s, w, y0, h, d, type = 0) => { const st = [h + 2, w - 0.16, w, w]; st.win = [h - 0.16, 0.08, type, 0, 0, 0]; quad([[s - w / 2, y0, d], [s + w / 2, y0, d], [s + w / 2, y0 + h, d], [s - w / 2, y0 + h, d]], [0, 0, 1], T, 1, st, [[0, 0], [w, 0], [w, h], [0, h]]); };
-    return { at, dir, quad, box, prism, round, disc, glass };
+    return { at, dir, quad, box, prism, round, disc, glass, block };
   };
   const T = rgb(palette.trim, 0.96), DOOR = rgb('#1d2f52'), STEP = rgb('#b9b6ae'), DARK = rgb('#22262b');
   const spot = o => { if (o.at && o.on !== undefined) { const t = o.on * Math.PI / 180, n = [Math.sin(t), -Math.cos(t)]; return Object.assign(frame(o.at, [-n[1], n[0]], n), { L: o.L || 10 }); }
@@ -82,7 +82,7 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind) {
         else if (k === 'arch') { const R = w / 2 + 0.14, z = 6; for (let j = 0; j < z; j++) { const p = Math.PI * j / z, q = Math.PI * (j + 1) / z, m = (p + q) / 2, u = a => [s + Math.cos(a) * R, y + h - 0.05 + Math.sin(a) * R * 0.75]; const [a0, a1] = [u(p), u(q)]; F.quad([[...a0, f + 0.16], [...a1, f + 0.16], [...a1, r], [...a0, r]], [Math.cos(m), Math.sin(m), 0], roof, 0); B.tri([[F.at(s, y + h - 0.05, f + 0.05), [0, y]], [F.at(...a0, f + 0.05), [0, y]], [F.at(...a1, f + 0.05), [0, y]]], F.dir(0, 0, 1), c, [99, N]); } }
         else F.prism(s, w, y + h, w * 0.42, r, f, c, roof, 0.16); }
     },
-    chimney(o, F) { const { w, d, y } = o, c = o.col ? rgb(o.col) : wall, k = o.col ? (o.brick === false ? N : 1.4) : kind; F.box(-w / 2, w / 2, y[0], y[1] - 0.35, -d / 2, d / 2, c, o.col ? N : N); F.box(-w / 2 - 0.12, w / 2 + 0.12, y[1] - 0.35, y[1], -d / 2 - 0.12, d / 2 + 0.12, o.cap ? rgb(o.cap) : c); F.box(-w / 2 + 0.2, w / 2 - 0.2, y[1], y[1] + 0.02, -d / 2 + 0.2, d / 2 - 0.2, DARK); },
+    chimney(o, F) { const { w, d, y } = o, c = o.col ? rgb(o.col) : wall, k = o.col ? (o.brick === false ? N : 1.4) : kind; F.box(-w / 2, w / 2, y[0], y[1] - 0.35, -d / 2, d / 2, c, o.col ? N : N); F.box(-w * 0.58, w * 0.58, y[1] - 0.3, y[1], -d / 2 - w * 0.08, d / 2 + w * 0.08, o.cap ? rgb(o.cap) : c); F.box(-w / 2 + 0.2, w / 2 - 0.2, y[1], y[1] + 0.02, -d / 2 + 0.2, d / 2 - 0.2, DARK); },
     cupola(o, F) {
       let y = o.y; const c = o.col ? rgb(o.col) : T, cc = rgb(o.capCol || '#4b5056'); let r = 1, n = 8;
       for (const [rr, h, sides = 8, open = 0] of o.tiers) { r = rr; n = sides; const t = sides === 4 ? 0.5 : 0.5, R = rr / Math.cos(Math.PI / sides), st = open ? [h + 3, open, 2 * rr * Math.tan(Math.PI / sides), 2 * rr * Math.tan(Math.PI / sides)] : undefined; if (st) st.win = [h * 0.62, h * 0.16, o.type ?? 1, 0, 0, 0];
@@ -94,9 +94,12 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind) {
     band(o) { for (const e of edges) if (e.L > 0.4) { const F = frame(e.a, e.r, e.n), d = o.out || 0.09; F.box(-d, e.L + d, o.y, o.y + (o.h || 0.28), -0.1, d, o.col ? rgb(o.col) : T); } },
     quoins(o) { const c = o.col ? rgb(o.col) : T, [y0, y1] = o.y; edges.forEach((e, i) => { const p = edges[(i + edges.length - 1) % edges.length]; if (e.L < 1.6 || p.L < 1.6 || p.n[0] * e.r[0] + p.n[1] * e.r[1] > -0.6) return; const A = frame(e.a, e.r, e.n), P = frame(p.b, p.r, p.n);
       for (let k = 0; y0 + k * 0.46 < y1; k++) { const y = y0 + k * 0.46, l = k % 2 ? 0.8 : 0.5, m = 1.3 - l; A.box(-0.04, l, y, y + 0.43, -0.2, 0.045, c); P.box(-m, 0.04, y, y + 0.43, -0.2, 0.045, c); } }); },
+    pane(o, F) { const { w, h, y } = o; F.box(-w / 2 - 0.1, w / 2 + 0.1, y - 0.1, y + h + 0.1, 0, 0.06, T); F.glass(0, w, y, h, 0.075, 3); }, // one window with its frame
+    garage(o, F) { const W = 2.6, c = T.map(v => v * 0.9); for (let i = 0; i < o.n; i++) { const s = (i - (o.n - 1) / 2) * (W + 0.45); F.box(s - W / 2 - 0.14, s + W / 2 + 0.14, o.y, o.y + 2.3, 0, 0.05, T); for (let k = 0; k < 4; k++) F.box(s - W / 2, s + W / 2, o.y + 0.02 + k * 0.54, o.y + 0.52 + k * 0.54, 0, 0.085, c); } },
     porch(o, F) { // a verandah: posts, a rail and a shed roof
-      const { w, h = 2.6, y = 0.5, d = 2.4 } = o, n = o.n || Math.max(2, Math.round(w / 2.6)); F.box(-w / 2, w / 2, -0.4, y, 0, d, STEP); for (let i = 0; i < n; i++) { const s = -w / 2 + 0.15 + (w - 0.3) * i / (n - 1); F.box(s - 0.1, s + 0.1, y, y + h, d - 0.3, d - 0.1, T); }
+      const { w, h = 2.6, y = 0.5, d = 2.4 } = o, n = o.n || Math.max(2, Math.round(w / 2.6)); F.box(-w / 2, w / 2, -0.4, y, 0, d, STEP); for (let i = 0; i < n; i++) { const s = -w / 2 + 0.15 + (w - 0.3) * i / (n - 1); F.box(s - 0.1, s + 0.1, y, y + h, d - 0.3, d - 0.1, T); F.block(s - 0.1, s + 0.1, y, y + h, d - 0.3, d - 0.1); }
       F.box(-w / 2 - 0.15, w / 2 + 0.15, y + h, y + h + 0.32, 0, d + 0.1, T); F.quad([[-w / 2 - 0.3, y + h + 0.32, d + 0.3], [w / 2 + 0.3, y + h + 0.32, d + 0.3], [w / 2 + 0.3, y + h + 1.1, 0], [-w / 2 - 0.3, y + h + 1.1, 0]], [0, 0.95, 0.3], roof, 0);
+      for (let k = 0; k < 4; k++) F.block(-w / 2 - 0.3, w / 2 + 0.3, y + h, y + h + 1.1 - 0.78 * k / 4, (d + 0.3) * k / 4, (d + 0.3) * (k + 1) / 4); // the roof, in four treads
     },
   };
   for (const o of list) { const F = o.is === 'band' || o.is === 'quoins' ? null : spot(o); if (F || o.is === 'band' || o.is === 'quoins') make[o.is](o, F); }

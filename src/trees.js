@@ -165,7 +165,7 @@ function material(map) {
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vWorld); float a = 1.0;
         if (vLeaf.x < 0.0) { // bark: furrows up the stem
-          if (uDepthPass > 0.5) { gl_FragColor = vec4(1.0); return; }
+          if (uDepthPass > 0.5) { gl_FragColor = vec4(1.0); return; } if (vFoot > 2.2 && distance(cameraPosition, vWorld) < 5.0) discard; // twigs in front of the camera
           float f = vnoise(vec2(vUv.x * 22.0, vFoot * 2.3)) * 0.6 + vnoise(vec2(vUv.x * 47.0 + 9.0, vFoot * 7.0)) * 0.4, birch = step(0.5, vBark.r);
           vec3 c = vBark * mix(0.62 + 0.75 * f, 1.0 - 0.75 * smoothstep(0.62, 0.72, vnoise(vec2(vUv.x * 5.0, vFoot * 11.0))), birch);
           c = mix(c, SNOW, uWinter * smoothstep(0.30, 0.62, n.y + 0.35 * (f - 0.5)) * 0.95);
@@ -175,7 +175,7 @@ function material(map) {
           vec2 cell = clamp(vUv, 0.01, 0.99), at = (cell + vCell) / vec2(4.0, 2.0); vec4 t = texture2D(uAtlas, at);
           vec2 fw = fwidth(vUv * 512.0); float lod = max(0.0, log2(max(fw.x, fw.y))); a = t.a * (1.0 + lod * (vLeaf.z > 0.5 ? 0.10 : vCell.y > 0.5 ? 0.09 : 0.20));
           if (uDepthPass > 0.5) { if (a < mix(0.45, 0.3, vLeaf.z)) discard; gl_FragColor = vec4(1.0); return; }
-          a = vLeaf.z > 0.5 ? min(1.0, a * 1.25) : step(0.45, a); if (a < 0.08) discard;
+          a = vLeaf.z > 0.5 ? min(1.0, a * 1.25) : step(0.45, a); a *= smoothstep(1.4, 5.2, distance(cameraPosition, vWorld)); if (a < 0.08) discard; // leaves right in front of the camera thin out
           float in0 = 1.0 - smoothstep(0.25, 0.95, vLeaf.x), leaf = t.g;
           vec3 green = vec3(0.115, 0.17, 0.045), tone = mix(vTone, vTone * vec3(1.05, 1.16, 0.9), fract(vLeaf.y * 7.0) - 0.3);
           vec3 c = mix(tone, green, vGreen * smoothstep(0.15, 0.85, in0 + (vLeaf.y - 0.5) * 0.7)) * (0.30 + 0.66 * t.r) * (0.80 + 0.36 * vLeaf.y); c = mix(vec3(luma(c)), c, 0.86);
