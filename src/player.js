@@ -104,12 +104,12 @@ export function createPlayer({ camera, dom, heightAt, solids, bound = EDGE, snow
     if (st.fly) return flyStep(dt);
     const x0 = pos.x, z0 = pos.z; let dx = 0, dz = 0;
     if (st.who === 'rider') { // momentum: push up to speed, steer, coast to a stop
-      const on = move.lengthSq() > 0, top = on ? (st.sprint ? FAST : CRUISE) / (1 + 4 * snow.depthAt(pos.x, pos.z)) : 0;
+      const on = move.lengthSq() > 0, top = on ? (st.sprint ? FAST : CRUISE) / (1 + 4 * snow.depthAt(pos.x, pos.z) + 1.4 * snow.wet(pos.x, pos.z)) : 0;
       if (on) { const want = Math.atan2(-move.x, -move.z); st.yaw += Math.atan2(Math.sin(want - st.yaw), Math.cos(want - st.yaw)) * Math.min(1, dt * 5); }
       st.roll += Math.max(-(on ? 7 : 3.5) * dt, Math.min((st.sprint ? 7 : 5) * dt, top - st.roll));
       dx = -Math.sin(st.yaw) * st.roll * dt; dz = -Math.cos(st.yaw) * st.roll * dt;
     } else if (move.lengthSq() > 0) {
-      move.multiplyScalar((st.sprint ? SPRINT : WALK) / (1 + 2.6 * snow.depthAt(pos.x, pos.z)) * dt);
+      move.multiplyScalar((st.sprint ? SPRINT : WALK) / (1 + 2.6 * snow.depthAt(pos.x, pos.z) + 1.4 * snow.wet(pos.x, pos.z)) * dt);
       dx = move.x; dz = move.z;
       const want = Math.atan2(-move.x, -move.z); // turn toward where it walks
       st.yaw += Math.atan2(Math.sin(want - st.yaw), Math.cos(want - st.yaw)) * Math.min(1, dt * 12);
@@ -122,7 +122,7 @@ export function createPlayer({ camera, dom, heightAt, solids, bound = EDGE, snow
 
     const moved = Math.hypot(pos.x - x0, pos.z - z0), depth = indoors ? 0 : snow.depthAt(pos.x, pos.z);
     if (st.who === 'rider') { st.roll = Math.min(st.roll, moved / Math.max(dt, 1e-3) + 0.5); tyres(moved, depth); }
-    st.speed += (moved / Math.max(dt, 1e-3) - st.speed) * Math.min(1, dt * 10); sink += (Math.min(depth * 0.8, 0.30) - sink) * Math.min(1, dt * 6);
+    st.speed += (moved / Math.max(dt, 1e-3) - st.speed) * Math.min(1, dt * 10); sink += (Math.min(depth * 0.8 + (indoors ? 0 : 0.4 * snow.wet(pos.x, pos.z)), 0.40) - sink) * Math.min(1, dt * 6);
     rig.position.set(pos.x, pos.y + depth + 0.012, pos.z); // stands on the snow, paws sunk into it
     rig.rotation.y = st.yaw;
     const dyaw = Math.atan2(Math.sin(st.yaw - lastYaw), Math.cos(st.yaw - lastYaw)) / Math.max(dt, 1e-3); lastYaw = st.yaw;

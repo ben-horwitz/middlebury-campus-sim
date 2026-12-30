@@ -58,6 +58,16 @@ function markings(ctx, r, a, s, X, Z, fields) {
   }
 }
 
+// Where no tree can stand, 1 px per metre: paths, roads, water, pitches, paving and buildings with a little room around.
+export function treeMask(data, field) {
+  const m = document.createElement('canvas'); m.width = Math.ceil(field.W); m.height = Math.ceil(field.D);
+  const mc = m.getContext('2d', { willReadFrequently: true });
+  paint(mc, data, field, 1, true); mc.fillStyle = mc.strokeStyle = '#fff'; mc.lineWidth = 2.4;
+  for (const b of data.buildings) { mc.beginPath(); for (const r of b.rings) { toPts(r).forEach((p, i) => i ? mc.lineTo(p[0] - field.x0, p[1] - field.z0) : mc.moveTo(p[0] - field.x0, p[1] - field.z0)); mc.closePath(); } mc.fill('evenodd'); mc.stroke(); }
+  const px = mc.getImageData(0, 0, m.width, m.height).data;
+  return (x, z) => { const i = Math.floor(x - field.x0), j = Math.floor(z - field.z0); return i < 0 || j < 0 || i >= m.width || j >= m.height || px[(j * m.width + i) * 4] > 127; };
+}
+
 export function paintGround(data, field, renderer, litter = () => {}) {
   const s = Math.min(2, Q.ground / Math.max(field.W, field.D)); // pixels per metre
   const canvas = document.createElement('canvas');
@@ -83,22 +93,16 @@ export function paintGround(data, field, renderer, litter = () => {}) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
-  // tree mask, 1 px per metre
-  const m = document.createElement('canvas');
-  m.width = Math.ceil(field.W); m.height = Math.ceil(field.D);
-  const mc = m.getContext('2d', { willReadFrequently: true });
-  paint(mc, data, field, 1, true);
-  const px = mc.getImageData(0, 0, m.width, m.height).data;
-  const blocked = (x, z) => {
-    const i = Math.floor(x - field.x0), j = Math.floor(z - field.z0);
-    return i < 0 || j < 0 || i >= m.width || j >= m.height || px[(j * m.width + i) * 4] > 127;
-  };
+  const blocked = treeMask(data, field);
 
   // what the plows clear: roads, paths, steps and paving, 2 px per metre, and the same blurred (~4 m) to know its edges
   const w = Math.min(Q.plow, Math.ceil(field.W * 2)), d = Math.min(Q.plow, Math.ceil(field.D * 2)), c = document.createElement('canvas'); c.width = w; c.height = d;
   const pc = c.getContext('2d', { willReadFrequently: true }), k = w / field.W; pc.fillStyle = '#000'; pc.fillRect(0, 0, w, d);
   paint(pc, { areas: data.areas.filter(a => a.k === 'paving'), paths: data.paths }, field, k, 'plow');
   const img = pc.getImageData(0, 0, w, d).data, plow = new Uint8Array(w * d); for (let i = 0; i < plow.length; i++) plow[i] = img[i * 4];
+  // open water, less the bridges over it
+  pc.fillStyle = '#000'; pc.fillRect(0, 0, w, d); paint(pc, { areas: data.areas.filter(a => a.k === 'water'), paths: [] }, field, k, 'plow');
+  const im2 = pc.getImageData(0, 0, w, d).data, wet = new Uint8Array(w * d); for (let i = 0; i < wet.length; i++) wet[i] = Math.max(0, im2[i * 4] - plow[i]);
   const q = 8, nw = Math.ceil(w / q), nd = Math.ceil(d / q), near = new Uint8Array(nw * nd);
   for (let j = 0; j < nd; j++) for (let i = 0; i < nw; i++) { let t = 0; for (let b = 0; b < q; b++) for (let a = 0; a < q; a++) t += plow[Math.min(d - 1, j * q + b) * w + Math.min(w - 1, i * q + a)]; near[j * nw + i] = t / (q * q); }
   const map = (a, W, H) => { const t = new THREE.DataTexture(a, W, H, THREE.RedFormat); t.unpackAlignment = 1; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
@@ -106,5 +110,5 @@ export function paintGround(data, field, renderer, litter = () => {}) {
     const u = Math.min(W - 1.001, Math.max(0, (x - field.x0) / field.W * W - 0.5)), v = Math.min(H - 1.001, Math.max(0, (z - field.z0) / field.D * H - 0.5)), i = u | 0, j = v | 0, f = u - i, g = v - j, o = j * W + i;
     return ((a[o] * (1 - f) + a[o + 1] * f) * (1 - g) + (a[o + W] * (1 - f) + a[o + W + 1] * f) * g) / 255;
   };
-  return { texture: tex, blocked, plowTexture: map(plow, w, d), nearTexture: map(near, nw, nd), plowed: read(plow, w, d), near: read(near, nw, nd) };
+  return { texture: tex, blocked, plowTexture: map(plow, w, d), nearTexture: map(near, nw, nd), wetTexture: map(wet, w, d), wet: read(wet, w, d), plowed: read(plow, w, d), near: read(near, nw, nd) };
 }

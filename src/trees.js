@@ -191,7 +191,14 @@ function material(map) {
 
 export function placeTrees(data, buildings, ground) { // [x, z, height, species letter]
   const r = rng(42), pts = [], L = data.lidar, solid = (x, z) => buildings.grid.at(x, z).some(b => inside(b.rings, x, z));
-  if (L?.trees) { for (let i = 0, k = 0; i < L.trees.length; i += 4, k++) if (!solid(L.trees[i], L.trees[i + 1])) pts.push([L.trees[i], L.trees[i + 1], L.trees[i + 2], L.sp?.[k] || (L.trees[i + 3] ? 'p' : 'm')]); return pts; }
+  if (L?.trees) { // the scan sees treetops; a trunk stands on the nearest clear ground under its crown, or there is none
+    for (let i = 0, k = 0; i < L.trees.length; i += 4, k++) {
+      const [x, z, h] = [L.trees[i], L.trees[i + 1], L.trees[i + 2]], kind = L.sp?.[k] || (L.trees[i + 3] ? 'p' : 'm'), far = Math.max(1.5, spread(kind, h)); let at = ground.blocked(x, z) ? null : [x, z];
+      for (let d = 0.75; !at && d <= far; d += 0.75) for (let a = 0; a < 12; a++) { const px = x + Math.cos(a * 0.5236) * d, pz = z + Math.sin(a * 0.5236) * d; if (!ground.blocked(px, pz)) { at = [px, pz]; break; } }
+      if (at) pts.push([at[0], at[1], h, kind]);
+    }
+    return pts;
+  }
   // a campus with no scan: mapped trees, then groves scattered through woods and parks
   const any = () => 'mmraoetbps'[Math.floor(r() * 10)];
   for (let i = 0; i < data.trees.length; i += 2) if (!solid(data.trees[i], data.trees[i + 1])) pts.push([data.trees[i], data.trees[i + 1], 8 + r() * 9, any()]);

@@ -86,7 +86,8 @@ included in this project.
 ## Buildings up close
 
 `tools/bake_roofs.py` turns the laser scan of every larger roof into clean flat planes with real walls where the height
-steps. `data/middlebury-style.json` then says what photographs show and a scan cannot: wall material, window size and
+steps. It first drops the echoes that came from leaves above a roof, and it fits houses with a few simple gabled or hipped
+wings. `data/middlebury-style.json` then says what photographs show and a scan cannot: wall material, window size and
 rhythm (`win`), doors, columns, chimneys, dormers and cupolas (`deco`, drawn by `src/details.js`), and whole wings built by
 hand (`parts`). Halls without an entry have typical windows for their size, which are a guess.
 

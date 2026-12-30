@@ -6,7 +6,7 @@
 // shader chunks in look.js.
 import * as THREE from 'three';
 import { makeHeightField, buildTerrain, buildGrass } from './terrain.js';
-import { paintGround } from './ground.js';
+import { paintGround, treeMask } from './ground.js';
 import { buildBuildings } from './buildings.js';
 import { placeTrees, paintLitter, buildTrees } from './trees.js';
 import { buildSky, buildHorizon } from './sky.js';
@@ -67,7 +67,7 @@ async function main() {
 
   bar(0.6, 'Ground'); await tick();
   let pts = [];
-  const ground = paintGround(data, field, renderer, (...a) => { pts = placeTrees(data, buildings, { blocked: () => false }); paintLitter(pts)(...a); });
+  const ground = paintGround(data, field, renderer, (...a) => { pts = placeTrees(data, buildings, { blocked: treeMask(data, field) }); paintLitter(pts)(...a); });
   const terrain = buildTerrain(field, ground, !horizon), grass = buildGrass();
 
   bar(0.75, 'Growing trees'); await tick();

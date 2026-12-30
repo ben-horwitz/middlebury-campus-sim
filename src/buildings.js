@@ -96,7 +96,7 @@ function obb(r) {
 }
 
 // Gabled, hipped or pyramidal roof over the rectangle, ridge along the long axis, 0.4 m overhang.
-function pitchedRoof(B, box, shape, eave, rise, wallCol, roofCol, base, run, kind = 2) {
+function pitchedRoof(B, box, shape, eave, rise, wallCol, roofCol, base, run, kind = 2, ends = false) {
   const [cx, cz, ux, uz, L0, W0] = box, ov = 0.4, L = L0 / 2 + ov, W = W0 / 2 + ov;
   const at = (s, t, y) => [cx + ux * s - uz * t, eave + y, cz + uz * s + ux * t];
   const half = shape === 'gabled' ? L : shape === 'pyramidal' ? 0 : Math.max(0, L - W);
@@ -109,6 +109,13 @@ function pitchedRoof(B, box, shape, eave, rise, wallCol, roofCol, base, run, kin
     if (c !== d) B.tri([[a], [c], [d]], n.toArray(), roofCol);
   };
   if (shape === 'deck') { // steep slopes up to a flat top, `run` metres in from the walls
+    if (ends) { // stone end walls instead of slopes at the two ends
+      const w = W0 / 2 - run, o = rise * ov / run;
+      for (const g of [-1, 1]) { face(at(-L, g * W, -o), at(L, g * W, -o), at(L, g * w, rise), at(-L, g * w, rise));
+        const x = g * L0 / 2, a = at(x, -W0 / 2, 0), b = at(x, W0 / 2, 0), c = at(x, w, rise), d = at(x, -w, rise), v = (q, u) => [q, [u, q[1] - base]];
+        B.quad(v(a, 0), v(b, W0), v(c, W0 / 2 + w), v(d, W0 / 2 - w), [ux * g, 0, uz * g], wallCol, [99, kind]); }
+      face(at(-L, -w, rise), at(L, -w, rise), at(L, w, rise), at(-L, w, rise)); return;
+    }
     const k = (run + ov) / run, y = rise - rise * k, e = [[-L, -W], [L, -W], [L, W], [-L, W]], i = e.map(([a, b]) => [a - Math.sign(a) * (run + ov), b - Math.sign(b) * (run + ov)]);
     for (let q = 0; q < 4; q++) { const n = (q + 1) % 4; face(at(...e[q], y), at(...e[n], y), at(...i[n], rise), at(...i[q], rise)); } face(...i.map(p => at(...p, rise))); return;
   }
@@ -218,10 +225,18 @@ function parts(B, list, base, own, ownKind, foot, same) {
       const [x, z, ux, uz, l, w] = p.box, q = (s, t) => [x + ux * s - uz * t, z + uz * s + ux * t];
       walls(B, [q(-l / 2, -w / 2), q(l / 2, -w / 2), q(l / 2, w / 2), q(-l / 2, w / 2)], p.win ? foot : y0, y1, base, y1 - base, wall, kind, st);
       for (const [a, b] of p.win ? [[q(l / 2, w / 2), q(-l / 2, w / 2)], [q(l / 2, -w / 2), q(l / 2, w / 2)], [q(-l / 2, -w / 2), q(l / 2, -w / 2)], [q(-l / 2, w / 2), q(-l / 2, -w / 2)]] : []) slab(B, a, b, outward(a, b), y1 - (same ? 0.3 : 0.5), y1 + 0.04, proud, rgb(palette.trim, 0.96), base);
-      pitchedRoof(B, [...p.box, l * w], p.shape || 'gabled', y1, p.ridge - y1, wall, roof, base, p.run, kind); if (p.deco) decorate(B, p.deco, [[q(-l / 2, -w / 2), q(l / 2, -w / 2), q(l / 2, w / 2), q(-l / 2, w / 2)]], base, wall, roof, rgb, st, kind); continue;
+      pitchedRoof(B, [...p.box, l * w], p.shape || 'gabled', y1, p.ridge - y1, wall, roof, base, p.run, kind, p.ends); if (p.deco) decorate(B, p.deco, [[q(-l / 2, -w / 2), q(l / 2, -w / 2), q(l / 2, w / 2), q(-l / 2, w / 2)]], base, wall, roof, rgb, st, kind); continue;
     }
     if (p.poly) {
       const r = toPts(p.poly); if (r.reduce((t, q, i) => { const n = r[(i + 1) % r.length]; return t + q[0] * n[1] - n[0] * q[1]; }, 0) > 0) r.reverse();
+      if (p.plane) { // one sloping roof over the whole outline: height = a + bx * x + bz * z
+        const [a, bx, bz] = p.plane, at = q => a + bx * q[0] + bz * q[1], n = new THREE.Vector3(-bx, 1, -bz).normalize().toArray(), V = THREE.Vector2;
+        r.forEach((q, i) => { const e = r[(i + 1) % r.length], L = Math.hypot(e[0] - q[0], e[1] - q[1]); if (L < 0.05) return;
+          const t0 = at(q), t1 = at(e), bay = st[2], count = Math.max(0, Math.floor((L - 1) / bay)), o = (L - count * bay) / 2, s = [st[0], st[1], bay, count * bay]; s.win = st.win;
+          B.quad([[q[0], y0, q[1]], [-o, y0 - base, t0 - base]], [[e[0], y0, e[1]], [L - o, y0 - base, t1 - base]], [[e[0], t1, e[1]], [L - o, t1 - base, t1 - base]], [[q[0], t0, q[1]], [-o, t0 - base, t0 - base]], outward(q, e), wall, [0, kind, 0, (t1 - t0) / L, -99], s); });
+        for (const f of THREE.ShapeUtils.triangulateShape(r.map(q => new V(...q)), [])) B.tri(f.map(i => [[r[i][0], at(r[i]), r[i][1]]]), n, roof);
+        continue;
+      }
       walls(B, r, y0, y1, base, y1 - base, wall, kind, st); cap(B, [r], y1, roof); continue;
     }
     const [a0, a1] = p.a.map(THREE.MathUtils.degToRad), n = p.n || Math.ceil((a1 - a0) * p.r[0] / 1.5), [cx, cz] = p.c, h = y1 - y0, slope = p.r[0] - p.r[1], m = Math.hypot(h, slope) || 1;
@@ -388,7 +403,7 @@ function buildingMaterial() {
             col = mix(col, uTrim * 0.9, smoothstep(top - 0.5 - fw, top - 0.5 + fw, h) * (1.0 - smoothstep(top + 0.02, top + 0.02 + fw, h)));
             if (kind > 1.35) { // brick
               float br = floor(h / 0.076), bf = fract(h / 0.076), bx = u / 0.215 + 0.5 * mod(br, 2.0), near = 1.0 - smoothstep(0.012, 0.05, fw);
-              col *= (0.90 + 0.22 * vnoise(vec2(floor(bx) * 3.7, br * 5.1))); col = mix(col, vec3(0.62, 0.58, 0.53), 0.55 * near * (1.0 - smoothstep(0.0, 0.10 + fw * 6.0, min(bf, min(fract(bx), 1.0 - fract(bx)) * 2.8))));
+              col *= mix(1.0, 0.90 + 0.22 * vnoise(vec2(floor(bx) * 3.7, br * 5.1)), near); col = mix(col, vec3(0.62, 0.58, 0.53), 0.07 * (1.0 - near) + 0.55 * near * (1.0 - smoothstep(0.0, 0.10 + fw * 6.0, min(bf, min(fract(bx), 1.0 - fract(bx)) * 2.8))));
             } else if (kind > 1.25) { // laid stone, quarry-faced
               float r0 = h / 0.44 + 0.3 * vnoise(vec2(u * 0.13, 3.0)), row = floor(r0), f = fract(r0), hh = 0.44;
               float bay0 = floor(u / 1.7 + row * 0.37), part = step(0.42, vnoise(vec2(bay0 * 4.7, row * 9.1))), cut = 0.36 + 0.3 * vnoise(vec2(bay0 * 2.3 + 9.0, row * 5.3)); // random ashlar: some courses split in two

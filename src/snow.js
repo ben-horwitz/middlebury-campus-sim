@@ -140,5 +140,5 @@ export function createSnow({ field, ground, heightAt }) {
     puffs.forEach((q, i) => { if (q.life <= 0) return; any = true; q.life = Math.max(0, q.life - dt * 1.5); q.v.y -= 5 * dt; pp[i * 3] += q.v.x * dt; pp[i * 3 + 1] += q.v.y * dt; pp[i * 3 + 2] += q.v.z * dt; pa[i] = q.life; });
     powder.visible = any; if (any) { pg.attributes.position.needsUpdate = true; pg.attributes.aA.needsUpdate = true; }
   }
-  return { group: [surface, flakes, powder], air: [flakes, powder], surface, state: st, depthAt, stamp, kick, update };
+  return { group: [surface, flakes, powder], air: [flakes, powder], surface, state: st, depthAt, wet: (x, z) => U.uWinter.value ? 0 : ground.wet(x, z), stamp, kick, update };
 }

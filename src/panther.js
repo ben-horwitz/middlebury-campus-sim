@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solidMaterial, paint } from './look.js';
 import { buildSkin } from './skin.js';
 
-const FUR = '#3b6fb6', DEEP = '#264d8a', PALE = '#dfe6ee', NAVY = '#14264c', WHITE = '#eceef0', INK = '#0b0e16';
+const FUR = '#4d71a0', DEEP = '#30507c', PALE = '#dfe6ee', NAVY = '#14264c', WHITE = '#eceef0', INK = '#0b0e16';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), DOWN = V(0, -1, 0);
 const ball = (r, x, y, z, hex, sx = 1, sy = 1, sz = 1, turn = 0) => paint(new THREE.SphereGeometry(r, 28, 20).scale(sx, sy, sz).rotateY(turn).translate(x, y, z), hex);
 const tube = (pts, r, hex) => paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p))), pts.length * 7, r, 8), hex);
@@ -83,7 +83,7 @@ export function createPanther(onStep) {
         tone.copy(C.FUR);
         if (HEAD.has(b)) { const m = Math.hypot(q.x / 0.175, (q.y - 0.055) / 0.150, (q.z + 0.27) / 0.150); tone.lerp(C.PALE, 1 - step(0.92, 1.06, m)); const e = Math.hypot((Math.abs(q.x) - 0.218) / 0.060, (q.y - 0.445) / 0.066); if (q.z < 0.02 && q.y > 0.36) tone.lerp(C.DEEP, 1 - step(0.8, 1.05, e)); }
         const shirt = TRUNK.has(b) ? p.y > 0.735 && p.y < 1.265 : UPPER.has(b) && q.y > -0.165;
-        if (shirt) { tone.copy(C.NAVY); if (TRUNK.has(b) ? p.y < 0.765 : q.y < -0.135 || q.y > -0.105 && q.y < -0.080) tone.copy(C.WHITE); }
+        if (shirt) { tone.copy(C.NAVY); tone.lerp(C.WHITE, TRUNK.has(b) ? 1 - step(0.758, 0.788, p.y) : 1 - step(0.020, 0.042, Math.abs(q.y + 0.110))); }
         if (FOOT.has(b)) tone.lerp(C.PALE, 1 - step(-0.16, -0.12, q.z)); if (HAND.has(b)) tone.lerp(C.PALE, 1 - step(-0.13, -0.10, q.y)); if (TAIL.has(b)) tone.copy(C.DEEP);
       },
     }), { field } = api;
