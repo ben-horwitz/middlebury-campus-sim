@@ -211,13 +211,13 @@ function outlines(list, base) { // the ground plan of a hand-composed building
 }
 const KIND = { stone: 1.3, brick: 1.4, clapboard: 1.2, smooth: 1, glass: 0.8, zinc: 2 };
 const windows = w => { const s = [w.fh || 3.3, w.w, w.bay, 0]; s.win = [w.h, w.sill ?? 0.8, (w.type || 0) + 10 * (w.gtype || 0) + (w.pairs ? 100 : 0), w.lift || 0, w.gh || 0, w.gsill || 0]; return s; };
-function parts(B, list, base, own, ownKind, foot) {
+function parts(B, list, base, own, ownKind, foot, same) {
   for (const p of list) {
-    const [y0, y1] = p.y, wall = rgb(p.wall || palette.wall), roof = rgb(p.roof || p.wall), kind = KIND[p.mat || 'zinc'], st = p.win ? typeof p.win === 'object' ? windows(p.win) : own : [3.6, 1.6, 3, 0];
+    const [y0, y1] = p.y, wall = same?.[0] || rgb(p.wall || palette.wall), roof = same?.[1] || rgb(p.roof || p.wall), kind = same?.[2] || KIND[p.mat || 'zinc'], proud = same?.[3] || 0.4, st = p.win ? typeof p.win === 'object' ? windows(p.win) : own : [3.6, 1.6, 3, 0];
     if (p.box) { // a wing with a gabled or hipped roof: box [cx, cz, ux, uz, length, width], ridge height
       const [x, z, ux, uz, l, w] = p.box, q = (s, t) => [x + ux * s - uz * t, z + uz * s + ux * t];
       walls(B, [q(-l / 2, -w / 2), q(l / 2, -w / 2), q(l / 2, w / 2), q(-l / 2, w / 2)], p.win ? foot : y0, y1, base, y1 - base, wall, kind, st);
-      for (const [a, b] of p.win ? [[q(l / 2, w / 2), q(-l / 2, w / 2)], [q(l / 2, -w / 2), q(l / 2, w / 2)], [q(-l / 2, -w / 2), q(l / 2, -w / 2)], [q(-l / 2, w / 2), q(-l / 2, -w / 2)]] : []) slab(B, a, b, outward(a, b), y1 - 0.5, y1 + 0.04, 0.4, rgb(palette.trim, 0.96), base);
+      for (const [a, b] of p.win ? [[q(l / 2, w / 2), q(-l / 2, w / 2)], [q(l / 2, -w / 2), q(l / 2, w / 2)], [q(-l / 2, -w / 2), q(l / 2, -w / 2)], [q(-l / 2, w / 2), q(-l / 2, -w / 2)]] : []) slab(B, a, b, outward(a, b), y1 - (same ? 0.3 : 0.5), y1 + 0.04, proud, rgb(palette.trim, 0.96), base);
       pitchedRoof(B, [...p.box, l * w], p.shape || 'gabled', y1, p.ridge - y1, wall, roof, base, p.run, kind); if (p.deco) decorate(B, p.deco, [[q(-l / 2, -w / 2), q(l / 2, -w / 2), q(l / 2, w / 2), q(-l / 2, w / 2)]], base, wall, roof, rgb, st, kind); continue;
     }
     if (p.poly) {
@@ -290,7 +290,7 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     const key = `${Math.floor((x0 + x1) / 2 / CHUNK)},${Math.floor((z0 + z1) / 2 / CHUNK)}`;
     if (!chunks.has(key)) chunks.set(key, new Batch());
     const B = chunks.get(key), j = hash(b.id);
-    drawn.push([B, B.P.length, rec, b.style?.parts ? outlines(b.style.parts, base) : [rings, ...outlines(b.style?.add || [], base)]]); B.solid = (ring, y0, y1) => solids.add([ring], y0, y1);
+    drawn.push([B, B.P.length, rec, b.style?.parts ? outlines(b.style.parts, base) : b.boxes ? [rings, ...outlines(b.boxes.map(q => ({ box: q, y: [base, q[6]] })), base)] : [rings, ...outlines(b.style?.add || [], base)]]); B.solid = (ring, y0, y1) => solids.add([ring], y0, y1);
     // facade grammar: floor height from levels, window size and rhythm varied per building
     const small = SMALL.has(b.kind) || (b.h < 11 && area(outer) < 330);
     // material: the building's own entry, else clapboard for houses and limestone for everything larger
@@ -305,6 +305,10 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     const cornice = small ? rgb(palette.trim) : rgb(own.cornice || palette.trim, own.cornice ? 1 : 0.93);
 
     if (own.deco) decorate(B, own.deco, rings, base, wall, roofCol, rgb, style, FACADE);
+    if (!own.parts && b.boxes) { // a house: a few wings, each with its own plain roof
+      const boxes = b.boxes.map(([x, z, ux, uz, l, w, e, r, hip]) => ({ box: [x, z, ux, uz, l, w], y: [foot, Math.max(e, base + 1.8)], ridge: Math.max(r, base + 2.1), shape: hip ? 'hipped' : 'gabled', win: 1 }));
+      parts(B, boxes, base, style, FACADE, foot, [wall, roofCol, FACADE, small ? 0.22 : 0.4]); continue;
+    }
     if (own.parts) { parts(B, own.parts, base, style, FACADE, foot); continue; }
     for (const t of b.towers || []) tower(B, t, own.tower ? rgb(own.tower) : wall, rgb(palette.trim), own.spire ? rgb(own.spire) : roofCol);
     if (own.add) parts(B, own.add, base, style, FACADE, foot);
@@ -392,7 +396,7 @@ function buildingMaterial() {
               float len = 0.42 + 0.5 * vnoise(vec2(row * 7.3, bay0 * 3.0)), bu = fract(u / 1.7 + floor(row) * 0.37) * 1.7 / len, id = floor(bu) + bay0 * 7.0, e = min(min(min(fract(bu), 1.0 - fract(bu)) * len, (1.7 / len - bu) * len), min(f, 1.0 - f) * hh);
               float t = vnoise(vec2(id * 5.3, row * 3.7)); vec3 tint = mix(vec3(0.76, 0.77, 0.80), vec3(1.16, 1.14, 1.09), t); tint = mix(tint, vec3(1.0, 0.89, 0.76), 0.5 * smoothstep(0.68, 0.82, vnoise(vec2(id * 2.9 + 11.0, row * 6.1))));
               col *= mix(vec3(1.0), tint * (0.90 + 0.24 * (vnoise(wall * 19.0) * 0.6 + vnoise(wall * 57.0) * 0.4)) * mix(0.74, 1.0, smoothstep(0.0, 0.016 + fw, e)), detail);
-            } else if (kind > 1.1) { float b = fract(h / 0.14); col *= 1.0 - detail * (0.42 * (1.0 - smoothstep(0.05, 0.05 + fw * 7.0, b)) + 0.06 * (1.0 - b)); }
+            } else if (kind > 1.1) { float b = fract(h / 0.14), seen = 1.0 - smoothstep(0.018, 0.06, fwidth(h)); col *= 1.0 - 0.06 * (1.0 - seen); col *= 1.0 - seen * (0.42 * (1.0 - smoothstep(0.05, 0.05 + fw * 7.0, b)) + 0.06 * (1.0 - b)); }
             else col *= 1.0 - 0.18 * detail * (1.0 - smoothstep(0.006, 0.02 + fw, min(fract(h / 0.62) * 0.62, fract(u / 1.24 + 0.5 * floor(h / 0.62)) * 1.24)));   // dressed blocks
             float fh = vStyle.x, ww = vStyle.y, bay = vStyle.z, span = vStyle.w, lift = vWin.w, low = step(h, lift), fl = low > 0.5 ? -1.0 : floor((h - lift) / fh), y0 = low > 0.5 ? 0.0 : lift + fl * fh;
             float wh = low > 0.5 ? vExt.z : vWin.x, sl = low > 0.5 ? vExt.w : vWin.y, tz = floor(vWin.z + 0.5), pairs = step(99.5, tz), t2 = mod(tz, 100.0), type = low > 0.5 ? floor(t2 / 10.0 + 0.01) : mod(t2, 10.0), cx = (fract(u / bay) - 0.5) * bay, topc = top - vExt.x * cx - abs(vExt.x) * ww * 0.5;

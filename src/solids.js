@@ -17,10 +17,10 @@ export function roofMap(P, from, to, [x0, z0, x1, z1], fallback) {
       if (u >= -1e-3 && v >= -1e-3 && u + v <= 1.001) { const y = ay + u * (by - ay) + v * (cy - ay), k = j * w + i; if (y > H[k]) H[k] = y; }
     }
   }
-  return (x, z) => { // smooth on a slope, the nearest height at a step
+  return (x, z, highest) => { // smooth on a slope, the nearest height at a step
     const fx = Math.min(w - 1.001, Math.max(0, (x - x0) / CELL)), fz = Math.min(d - 1.001, Math.max(0, (z - z0) / CELL)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * w + i;
     const a = H[k], b = H[k + 1], c = H[k + w], e = H[k + w + 1], hi = Math.max(a, b, c, e), lo = Math.min(a, b, c, e);
-    if (hi < -1e8) return fallback;
+    if (hi < -1e8) return fallback; if (highest) return hi;
     if (hi - lo < 1) return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + e * u) * v;
     const n = H[(j + Math.round(v)) * w + i + Math.round(u)]; return n < -1e8 ? hi : n;
   };
@@ -41,6 +41,9 @@ export function createSolids() {
   // roof height just inside the wall nearest to (x, z)
   const lip = (s, e) => { const l = Math.hypot(e[3], e[4]) || 1; return s.top(e[0] - e[3] / l * 0.3, e[1] - e[4] / l * 0.3); };
 
+  // the highest roof within reach of a ball that touches the wall there: a taller part may start just beside the corner
+  const brim = (s, e, r) => { const l = Math.hypot(e[3], e[4]) || 1, nx = e[3] / l, nz = e[4] / l; let y = lip(s, e); for (const k of [-1, -0.5, 0.5, 1]) { const x = e[0] - nx * 0.3 - nz * k * r, z = e[1] - nz * 0.3 + nx * k * r; if (inside(s.rings, x, z)) y = Math.max(y, s.top(x, z, true)); } return y; };
+
   // The highest thing you could stand on at (x, z) without climbing above `reach`; -Infinity when there is none.
   function floor(x, z, reach) {
     let y = -Infinity;
@@ -51,8 +54,8 @@ export function createSolids() {
   function hit(x, y, z, r) {
     for (const s of grid.at(x, z)) {
       if (y < s.lo - r || far(s, x, z, r)) continue;
-      if (inside(s.rings, x, z)) { if (y < s.top(x, z) + r) return true; for (const [a, b] of AROUND) if (y < s.top(x + a * r, z + b * r)) return true; }
-      else { const e = edge(s, x, z); if (e[2] < r * r && y < lip(s, e) + r * 0.6) return true; }
+      if (inside(s.rings, x, z)) { if (y < s.top(x, z) + r) return true; for (const [a, b] of AROUND) if (y < s.top(x + a * r, z + b * r, true) || y < s.top(x + a * r * 0.5, z + b * r * 0.5, true)) return true; }
+      else { const e = edge(s, x, z); if (e[2] < r * r && y < brim(s, e, r) + r * 0.6) return true; }
     }
     return false;
   }
@@ -85,7 +88,7 @@ export function createSolids() {
       if (!hit(p.x + dx, p.y + dy, p.z + dz, r)) { p.x += dx; p.y += dy; p.z += dz; continue; }
       const q = { x: p.x + dx, y: p.y, z: p.z + dz }; // along the wall: step in, get pushed back out square to it
       let ok = false;
-      for (let k = 0; k < 3 && !ok; k++) { ok = !hit(q.x, q.y, q.z, r); if (ok) break; for (const s of grid.at(q.x, q.z)) { if (q.y < s.lo - r || far(s, q.x, q.z, r)) continue; const into = inside(s.rings, q.x, q.z), e = edge(s, q.x, q.z), d = Math.sqrt(e[2]); if (!into && (d >= r || q.y >= lip(s, e) + r * 0.6)) continue; if (into && q.y >= s.top(q.x, q.z) + r) continue; const l = Math.hypot(e[3], e[4]) || 1, a = d > 1e-3 && !into; q.x = e[0] + (a ? (q.x - e[0]) / d : e[3] / l) * (r + 1e-3); q.z = e[1] + (a ? (q.z - e[1]) / d : e[4] / l) * (r + 1e-3); } }
+      for (let k = 0; k < 3 && !ok; k++) { ok = !hit(q.x, q.y, q.z, r); if (ok) break; for (const s of grid.at(q.x, q.z)) { if (q.y < s.lo - r || far(s, q.x, q.z, r)) continue; const into = inside(s.rings, q.x, q.z), e = edge(s, q.x, q.z), d = Math.sqrt(e[2]); if (!into && (d >= r || q.y >= brim(s, e, r) + r * 0.6)) continue; if (into && q.y >= s.top(q.x, q.z) + r) continue; const l = Math.hypot(e[3], e[4]) || 1, a = d > 1e-3 && !into; q.x = e[0] + (a ? (q.x - e[0]) / d : e[3] / l) * (r + 1e-3); q.z = e[1] + (a ? (q.z - e[1]) / d : e[4] / l) * (r + 1e-3); } }
       if (ok && Math.hypot(q.x - p.x, q.z - p.z) <= Math.hypot(dx, dz) * 1.5 + 0.02) { p.x = q.x; p.z = q.z; }
       else if (!hit(p.x + dx, p.y, p.z, r)) p.x += dx; else if (!hit(p.x, p.y, p.z + dz, r)) p.z += dz; // up on a roof, against a chimney
       if (!hit(p.x, p.y + dy, p.z, r)) p.y += dy;

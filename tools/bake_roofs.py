@@ -6,11 +6,12 @@
 
 Works in each building's own axes. Planes are flat or fall along one of the two axes, the way these roofs were built:
 they are found in the laser scan one at a time (RANSAC), cells are shared out between them with a smoothness term, and
-where two sloping planes meet the seam is cut along their true intersection. Writes b.faces and b.walls:
+where two sloping planes meet the seam is cut along their true intersection. Writes b.faces and b.walls, or for houses that are a few plain wings b.boxes:
   faces  [[a, bx, bz, colour, x, z, x, z, ...], ...]          height = a + bx * x + bz * z over the polygon
+  boxes  [[cx, cz, ux, uz, length, width, eave, ridge, hipped], ...]      ridge along (ux, uz)
   walls  [x0, z0, x1, z1, top0, top1, foot0, foot1, ...]      foot null: down to the ground
 """
-import argparse, json, math, multiprocessing as mp, os
+import argparse, json, math, multiprocessing as mp, os, warnings
 import numpy as np, shapely
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
@@ -21,6 +22,8 @@ from shapely.strtree import STRtree
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 G, C = 0.5, 0.5
+warnings.filterwarnings('ignore', message='Polyfit may be poorly')
+LEAF = 0.16   # share of laser echoes that were followed by another: leaves let the pulse through, roofs do not
 
 
 def clean(g):
@@ -43,7 +46,7 @@ def fit(s, t, y, kind):
         r = np.abs(y - a - (g * q if kind else 0)); k = r <= max(0.12, np.quantile(r, .85))
     return (a, g if kind == 1 else 0.0, g if kind == 2 else 0.0)
 
-def planes(H, M, S, T, rng, tol=0.28):
+def planes(H, M, S, T, rng, tol=0.28, steep=1.9, lid=1e9):
     val = lambda p: p[0] + p[1] * S + p[2] * T
     free, out = M.copy(), []; ds, dt = nd.sobel(nd.median_filter(H, 5), 1) / (8 * C), nd.sobel(nd.median_filter(H, 5), 0) / (8 * C)
     need = max(24, min(60, M.sum() * .012))
@@ -62,6 +65,7 @@ def planes(H, M, S, T, rng, tol=0.28):
             if c is not None and c.sum() > best[0]: best = (c.sum(), c, kind)
         if best[0] < need: break
         _, c, kind = best; p = fit(S[c], T[c], H[c], kind)
+        if abs(p[1] + p[2]) > steep or np.median(H[c]) > lid: free &= ~c; continue # too steep to be a roof
         if kind and abs(p[1] + p[2]) < .09: p = fit(S[c], T[c], H[c], 0)
         lab, _k = nd.label(free & (np.abs(H - val(p)) < tol * 1.2)); ids = np.bincount(lab[c & (lab > 0)]) if (c & (lab > 0)).any() else [0]
         c2 = lab == int(np.argmax(ids)) if len(ids) > 1 else c
@@ -84,12 +88,68 @@ def share(H, M, S, T, P):
         same = np.stack([nd.uniform_filter(((lab == k) & M & ~bad).astype('f4'), 7) for k in range(len(P))]); lab = np.where(bad, (cost * .3 - same).argmin(0), lab)
     return lab
 
+def wings(loc, H, good, S, T, lax=False):
+    """A house as a few boxes with gabled, hipped or flat roofs: [s0, s1, t0, t1, eave, ridge, across, hipped]. None when that does not fit."""
+    foot = clean(Polygon(loc)); L = []
+    for q in (loc[:, 0], loc[:, 1]):
+        e = [q.min()]
+        for v in np.sort(q):
+            if v - e[-1] > .9: e.append(v)
+        if q.max() - e[-1] > .3 and len(e) > 1: e[-1] = q.max()
+        L.append(e[:14])
+    cs, ct = L; W = np.array([[foot.intersection(box(a, c, b_, d)).area / max(1e-6, (b_ - a) * (d - c)) for a, b_ in zip(cs, cs[1:])] for c, d in zip(ct, ct[1:])])
+    if not W.size: return None
+    A = np.outer(np.diff(ct), np.diff(cs)); left = W * A; total = left.sum(); out = []
+    while left.sum() > .06 * total and len(out) < 6:
+        best = (4.0 if out else 0, None)
+        for j0 in range(len(ct) - 1):
+            for j1 in range(j0 + 1, len(ct)):
+                for i0 in range(len(cs) - 1):
+                    for i1 in range(i0 + 1, len(cs)):
+                        w = np.s_[j0:j1, i0:i1]; a = A[w].sum()
+                        if (W[w] * A[w]).sum() < (.78 if lax else .93) * a or min(cs[i1] - cs[i0], ct[j1] - ct[j0]) < 1.6: continue
+                        v = left[w].sum() - .25 * (a - left[w].sum())
+                        if v > best[0]: best = (v, (i0, i1, j0, j1))
+        if best[1] is None: break
+        i0, i1, j0, j1 = best[1]; out.append([cs[i0], cs[i1], ct[j0], ct[j1]]); left[j0:j1, i0:i1] = 0
+    if not out or left.sum() > (.35 if lax else .25) * total: return None
+    own = [good & (S > r[0]) & (S < r[1]) & (T > r[2]) & (T < r[3]) for r in out]; B, Z = [], np.full(H.shape, -1e9)
+    for i, r in enumerate(out):
+        m = own[i] & ~np.any([o for k, o in enumerate(own) if k != i] or [np.zeros(H.shape, bool)], axis=0)
+        if m.sum() < 14: m = own[i]
+        if m.sum() < 14: return None
+        ds, dt = np.minimum(S - r[0], r[1] - S), np.minimum(T - r[2], r[3] - T); hs, ht = (r[1] - r[0]) / 2, (r[3] - r[2]) / 2; best = None
+        for q, half, across, hip in ((dt, ht, 0, 0), (ds, hs, 1, 0), (np.minimum(ds, dt), min(hs, ht), int(hs < ht), 1), (None, 0, int(hs < ht), 0)):
+            y = H[m]; k = np.ones(len(y), bool)
+            for _ in range(4):
+                if q is None: e, g = float(np.median(y[k])), 0.0
+                else: g, e = np.polyfit(q[m][k], y[k], 1); g = float(np.clip(g, .12, 1.4)); e = float(np.median(y[k] - g * q[m][k]))
+                res = np.abs(y - e - (g * q[m] if q is not None else 0)); k = res <= max(.15, np.quantile(res, .8))
+            c = np.minimum(res, 1.5).mean() + (.05 if hip else 0)
+            if best is None or c < best[0] - .02: best = (c, e, g, half, across, hip, q)
+        _, e, g, half, across, hip, q = best; B.append([*r, e, e + max(.3, g * half), across, hip])
+        Z = np.where((S > r[0]) & (S < r[1]) & (T > r[2]) & (T < r[3]), np.maximum(Z, e + (g * q if q is not None else 0)), Z)
+    m = good & (Z > -1e8); err = np.abs(H - Z)[m]
+    if m.sum() < 30 or np.median(err) > (1.2 if lax else .7) or (err > 1).mean() > (.6 if lax else .36): return None
+    for i, a in enumerate(B): # a wing's roof runs on into the bigger roof it meets
+        for j, c in enumerate(B):
+            if j == i or (c[1] - c[0]) * (c[3] - c[2]) < (a[1] - a[0]) * (a[3] - a[2]) or a[5] > c[5] + .2: continue
+            o, w = (2, 0) if a[6] else (0, 2)
+            if min(a[w + 1], c[w + 1]) - max(a[w], c[w]) < .8 * (a[w + 1] - a[w]): continue
+            if abs(a[o + 1] - c[o]) < .4: a[o + 1] += (c[o + 1] - c[o]) / 2
+            if abs(a[o] - c[o + 1]) < .4: a[o] -= (c[o + 1] - c[o]) / 2
+    return B, float(np.median(err)), float((err > .8).mean())
+
 def bake(b):
-    a, solid, ground, hw, hd = CTX; rng = np.random.default_rng(1); stats = []
-    g = b.get('grid')
+    a, solid, ground, leafy, hw, hd = CTX; rng = np.random.default_rng(1); stats = []
+    g = b.get('grid'); area = Polygon(np.array(b['rings'][0], float).reshape(-1, 2)).area; at = lambda m, x, z: m[min(max(int((z + hd) / G), 0), m.shape[0] - 1), min(max(int((x + hw) / G), 0), m.shape[1] - 1)]
+    name = b.get('name', ''); church = 'Church' in name; house = not church and 'Hall' not in name and (area < 600 or area < 1300 and any(w in name for w in ('House', 'Suites', 'Kappa')))
+    b['towers'] = [t for t in b.get('towers', []) if not house and (church or at(leafy, t[0], t[1]) < LEAF)] # a tree beside a house is not a tower
+    if not b['towers']: b.pop('towers')
     if not g and not b.get('faces') and b.get('eave') is not None: # one simple roof over a footprint it does not fit
         r = np.array(b['rings'][0], float).reshape(-1, 2); f = Polygon(r).area / Polygon(r).minimum_rotated_rectangle.area
-        if Polygon(r).area > 90 and (f < .9 or not b.get('roof')): g = {}
+        q = [at(leafy, x, z) > LEAF for t in np.linspace(.1, .9, 7) for u in np.linspace(.1, .9, 7) for x, z in [r.min(0) + (r.max(0) - r.min(0)) * (t, u)]]
+        if Polygon(r).area > 90 and (f < .9 or not b.get('roof')) or area > 40 and np.mean(q) > .12: g = {}
     if g is None or (a.only and b['id'] != a.only): return None
     rings = [np.array(r, float).reshape(-1, 2) for r in b['rings']]; ux, uz = axes(rings[0]); R = np.array([[ux, uz], [-uz, ux]])
     loc = [r @ R.T for r in rings]; foot = clean(Polygon(loc[0], loc[1:]))
@@ -103,10 +163,21 @@ def bake(b):
         q, w = (X - tw[0]) * tw[2] + (Z - tw[1]) * tw[3], -(X - tw[0]) * tw[3] + (Z - tw[1]) * tw[2]
         e = (np.abs(q) < tw[5][0][0] + 1) & (np.abs(w) < tw[5][0][1] + 1); 
         if (M & ~e).any(): ix = nd.distance_transform_edt(e | ~inner, return_distances=False, return_indices=True); H = np.where(e, H[tuple(ix)], H)
-    good = inner & (H - gr > 2.0)
-    if good.sum() < 60: return None
+    lf = nd.map_coordinates(leafy, [(Z + hd) / G - .5, (X + hw) / G - .5], order=1, mode='nearest'); good = inner & (H - gr > 2.0)
+    if (good & (lf < LEAF)).sum() > max(40, .2 * good.sum()): good &= lf < LEAF # what trees cover takes the roof beside it
+    if good.sum() < 40: return None
     ix = nd.distance_transform_edt(~good, return_distances=False, return_indices=True); H = nd.median_filter(H[tuple(ix)], 3) # the edge cells take the roof just inside
-    P = planes(H, good, S, T, rng)
+    low = float(np.median(gr[M])); fitted = (wings(loc[0], H, good, S, T) or wings(loc[0], H, good, S, T, True)) if house and len(loc) == 1 else None
+    if fitted:
+        b['boxes'] = []
+        for s0_, s1_, q0, q1, e, r_, across, hip in fitted[0]:
+            cs_, ct_ = (s0_ + s1_) / 2, (q0 + q1) / 2; e = max(e, low + 1.8); d = (-uz, ux) if across else (ux, uz); l, w = (q1 - q0, s1_ - s0_) if across else (s1_ - s0_, q1 - q0)
+            b['boxes'].append([round(float(v), 3) for v in (cs_ * ux - ct_ * uz, cs_ * uz + ct_ * ux, *d, l, w, e, max(r_, e + .3), hip)])
+        if not a.only: b.pop('grid', None); b.pop('roof', None)
+        return b, [(b.get('name') or b['id'], len(b['boxes']), round(fitted[1], 2), round(fitted[2], 2))]
+    P = planes(H, good, S, T, rng, .28, 1.35, np.quantile(H[good], .7) + 1.6) if house else planes(H, good, S, T, rng)
+    if house and P and good.sum() < 1200: # a slab that would tower over the rest of its own footprint
+        top = np.quantile(H[good], .97) + .6; P = [p for p in P if (p[0] + p[1] * S + p[2] * T)[good & (np.abs(H - p[0] - p[1] * S - p[2] * T) < .4)].max(initial=-1e9) < top] or P
     if not P: return None
     lab = share(H, M, S, T, P); used = [k for k in range(len(P)) if ((lab == k) & M).any()]
     big = nd.binary_dilation(M, iterations=3); ix = nd.distance_transform_edt(~M, return_distances=False, return_indices=True); lab = lab[tuple(ix)]
@@ -139,7 +210,7 @@ def bake(b):
         q = clean(clean(reg[k].buffer(-.12, join_style=2).buffer(.12, join_style=2).simplify(.38)).intersection(foot))
         if got is not None: q = q.difference(got)
         q = [e for e in polys(clean(q))]; faces += [(k, e) for e in q]; got = clean(unary_union([e for _, e in faces]))
-    for e in polys(foot.difference(got.buffer(.01)) if got is not None else foot): # slivers go to the neighbour they share most edge with
+    for e in polys(foot.difference(clean(got.buffer(.01))) if got is not None else foot): # slivers go to the neighbour they share most edge with
         if not faces: break
         i = max(range(len(faces)), key=lambda i: faces[i][1].buffer(.05).intersection(e.buffer(.05)).area); u = unary_union([faces[i][1].buffer(.012, join_style=2), e.buffer(.012, join_style=2)]).buffer(-.012, join_style=2)
         if u.geom_type == 'Polygon': faces[i] = (faces[i][0], u)
@@ -206,7 +277,8 @@ def main():
         ix = nd.distance_transform_edt(np.isnan(o), return_distances=False, return_indices=True); return o[tuple(ix)]
     g0 = nd.median_filter(raster(c == 2, np.minimum, 1e9), 5); zero = float(g0[D // 2, W // 2]); ground = g0 - zero
     solid = nd.median_filter(raster(last, np.maximum, -1e9), 3) - zero
-    global CTX; CTX = a, solid, ground, hw, hd
+    n, k = (np.bincount(flat[m & ok], minlength=W * D).reshape(D, W).astype('f4') for m in (np.ones(len(last), bool), ~last)); leafy = nd.uniform_filter(k, 5) / np.maximum(nd.uniform_filter(n, 5), 1e-6)
+    global CTX; CTX = a, solid, ground, leafy, hw, hd
     with mp.get_context('fork').Pool() as pool: got = pool.map(bake, data['buildings'], chunksize=2)
     data['buildings'] = [r[0] if r else b for r, b in zip(got, data['buildings'])]; stats = [q for r in got if r for q in r[1]]
     if a.only: print(stats); return

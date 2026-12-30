@@ -11,7 +11,7 @@ export const palette = {
   // buildings (extruded OSM footprints)
   // Middlebury: gray limestone halls, white marble and white clapboard, slate roofs (single buildings: data/*-style.json)
   wall: '#c6c1b5',        // larger buildings with no entry of their own; each jitters its value a little around this
-  houses: ['#f0eee8', '#f0eee8', '#e9e4d6', '#d9dcdc', '#e6dcbc', '#b9c0bd', '#8f4a3c'], // clapboard houses pick one
+  houses: ['#f0eee8', '#f0eee8', '#e9e4d6', '#d9dcdc', '#e6dcbc', '#b9c0bd', '#7c4f44'], // clapboard houses pick one
   wallJitter: 0.03,
   roof: '#8b8d90',        // flat roofs
   roofPitched: '#5d6067', // hipped and gabled roofs
