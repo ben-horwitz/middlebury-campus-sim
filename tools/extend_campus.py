@@ -8,6 +8,7 @@ every road and path from the map with its surface, class and crossings, and keep
 --osm is a saved answer of OpenStreetMap's map API for the whole rectangle (fetch_campus.osm_api); --scan holds 0.5 m
 rasters over it, metres above the campus centre: g ground, t canopy, s last returns, cnt points, gc ground points.
 """
+from clip_areas import clip_areas
 import argparse, json, math, os, random, sys
 import numpy as np
 from PIL import Image, ImageDraw
@@ -101,6 +102,7 @@ def main():
             if len(o) > 2: feature(f"r{e['id']}" + (f'_{k}' if k else ''), tg, [o] + ([q for q in (xy(r)[:-1] for r in I) if len(q) > 2] if k == 0 else []))
     golf['holes'].sort(key=lambda q: q['n']); 
     if golf['holes']: data['golf'] = golf
+    fresh = {'areas': areas, 'terrain': data['terrain']}; clip_areas(fresh); areas = fresh['areas']; clip_areas(data)
     box = lambda a: (a['k'], *(round(f(a['rings'][0][i::2]) / 4) for f in (min, max) for i in (0, 1))); kept = [q for q in data['areas'] if not q.get('new')]; have = {box(a) for a in kept}
     data['areas'] = kept + [{**q, 'new': 1} for q in areas if box(q) not in have]
 

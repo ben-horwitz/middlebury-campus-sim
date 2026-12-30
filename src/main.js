@@ -19,6 +19,7 @@ import { createTouch } from './touch.js';
 import { Q, TOUCH } from './quality.js';
 import { createPlayer } from './player.js';
 import { installDebug } from './debug.js';
+import { buildShops } from './shops.js';
 import { createSigns } from './signs.js';
 import { createGolf } from './golf.js';
 import { buildStructures, buildDecks } from './built.js';
@@ -83,6 +84,8 @@ async function main() {
   for (const [x, z, h, k] of pts) { const y = heightAt(x, z); buildings.solids.addTrunk(x, z, Math.min(0.55, 0.05 + h * 0.016) * (k === 'p' ? 0.9 : 1), y - 1, y + h * 0.5); } // about as thick as they are drawn
   bar(0.9, 'Light'); await tick();
 
+  await Promise.race([document.fonts.load('750 80px "National Park"'), new Promise(r => setTimeout(r, 2500))]).catch(() => {}); // the shop boards are lettered with it
+  const shops = buildShops({ shops: style?.shops, heightAt, solids: buildings.solids }); scene.add(shops.group);
   const player = createPlayer({ camera, dom: canvas, heightAt, solids: buildings.solids, snow, bound: box });
   scene.add(player.rig); const touch = createTouch({ dom: canvas, player }); if (TOUCH) document.body.classList.add('touch');
   const shadows = createShadows({ renderer, scene, player: player.rig, onPass: trees.forShadow, hide: [sky.mesh, terrain, grass, ...snow.group, ...(far ? [far] : [])] });
@@ -163,7 +166,7 @@ async function main() {
     renderer.render(scene, camera);
   };
   const info = { name, buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats };
-  installDebug({ renderer, frame, player, heightAt, info, camera, records: buildings.records, solids: buildings.solids, trunks: pts, snow, choose, snowfall, golf });
+  installDebug({ renderer, frame, player, heightAt, info, camera, records: buildings.records, solids: buildings.solids, trunks: pts, snow, choose, snowfall, golf, ground, shops: shops.placed });
   console.info('toolkit: built', info);
 
   // keep it smooth: if frames run long for a while, draw fewer pixels; if there is room, draw more

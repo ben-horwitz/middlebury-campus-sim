@@ -86,8 +86,8 @@ export function paintGround(data, field, renderer, litter = () => {}) {
   const blocked = treeMask(data, field);
 
   // what the plows clear: roads, paths, steps and paving, 2 px per metre, and the same blurred (~4 m) to know its edges
-  const w = Math.min(Q.plow, Math.ceil(field.W * 2)), d = Math.min(Q.plow, Math.ceil(field.D * 2)), c = document.createElement('canvas'); c.width = w; c.height = d;
-  const pc = c.getContext('2d', { willReadFrequently: true }), k = w / field.W; pc.fillStyle = '#000'; pc.fillRect(0, 0, w, d);
+  const k = Math.min(2, Q.plow / Math.max(field.W, field.D)), w = Math.ceil(field.W * k), d = Math.ceil(field.D * k), c = document.createElement('canvas'); c.width = w; c.height = d; // the same scale both ways
+  const pc = c.getContext('2d', { willReadFrequently: true }); pc.fillStyle = '#000'; pc.fillRect(0, 0, w, d);
   paint(pc, { areas: data.areas.filter(a => a.k === 'paving'), paths: data.paths.filter(p => !p.b) }, field, k, 'plow');
   const img = pc.getImageData(0, 0, w, d).data, plow = new Uint8Array(w * d); for (let i = 0; i < plow.length; i++) plow[i] = img[i * 4];
   // open water, less the bridges over it
