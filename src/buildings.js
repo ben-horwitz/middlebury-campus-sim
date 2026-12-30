@@ -476,16 +476,17 @@ function buildingMaterial() {
             if (pairs > 0.5) { float k = floor(u / bay) - (floor(span / bay + 0.5) - 1.0) * 0.5; cx -= sign(k) * (mod(floor(abs(k) + 0.6), 2.0) * 2.0 - 1.0) * min(0.5 * (bay - ww) - 0.12, 0.17 * bay) * step(0.6, abs(k)); }
             vec2 at = vec2(cx, h - y0 - sl - wh * 0.5), q = abs(at) - vec2(ww, wh) * 0.5; float d = max(q.x, q.y), arched = step(0.5, type) * step(type, 1.5), modern = step(3.5, type) * step(type, 4.5);
             if (arched > 0.5 && at.y > (wh - ww) * 0.5) d = length(at - vec2(0.0, (wh - ww) * 0.5)) - ww * 0.5;
-            float on = step(0.0, u) * step(u, span) * step(0.1, wh) * step(y0 + sl + wh + 0.45, topc) * step(vExt.y + 0.25, y0 + sl);
-            float open = (1.0 - smoothstep(-fw, fw, d)) * on, frame = (1.0 - smoothstep(-fw, fw, d - 0.10)) * on - open, sill = on * step(abs(at.x), ww * 0.5 + 0.14) * (1.0 - smoothstep(0.05, 0.05 + fw, abs(at.y + wh * 0.5 + 0.10)));
-            float gx = type > 4.5 ? abs(abs(at.x) - ww / 6.0) : type < 1.5 ? min(abs(abs(at.x) - ww / 6.0), 9.0) : type < 2.5 ? 9.0 : type < 3.5 ? abs(at.x) : abs(fract(at.x / 1.1 + 0.5) - 0.5) * 1.1, gy = type < 1.5 ? abs(abs(at.y) - wh * 0.25) : 9.0;
-            float bars = max(1.0 - smoothstep(type > 4.5 ? 0.05 : 0.012, (type > 4.5 ? 0.05 : 0.012) + fw, min(gx, gy)), 1.0 - smoothstep(0.03, 0.03 + fw, abs(at.y - (type > 4.5 ? wh * 0.22 : 0.0))));
-            float sash = max(bars, 1.0 - smoothstep(0.05, 0.05 + fw, -d)) * open, shadow = smoothstep(-0.30, -0.02, at.y - wh * 0.5) * 0.65 + 0.35 * smoothstep(ww * 0.5 - 0.14, ww * 0.5, at.x * sign(n.x + n.z + 0.01));
+            float on = type > 6.5 ? 1.0 : step(0.0, u) * step(u, span) * step(0.1, wh) * step(y0 + sl + wh + 0.45, topc) * step(vExt.y + 0.25, y0 + sl);
+            float open = (1.0 - smoothstep(-fw, fw, d)) * on, frame = (1.0 - smoothstep(-fw, fw, d - 0.10)) * on - open, six = step(5.5, type), sill = on * step(abs(at.x), ww * 0.5 + 0.14) * (1.0 - smoothstep(0.05, 0.05 + fw, abs(at.y + wh * 0.5 + 0.10)));
+            if (type > 6.5) { open = on; frame = 0.0; sill = 0.0; d = -9.0; } else if (six > 0.5) { float bar = (at.y + wh * 0.5 - wh * 0.61); open *= 1.0 - (smoothstep(-fw, fw, bar) - smoothstep(-fw, fw, bar - wh * 0.12)); frame = 0.0; sill = 0.0; } // a square light, a bar of the wall's own stone, a transom light
+            float gx = six > 0.5 ? 9.0 : type > 4.5 ? abs(abs(at.x) - ww / 6.0) : type < 1.5 ? min(abs(abs(at.x) - ww / 6.0), 9.0) : type < 2.5 ? 9.0 : type < 3.5 ? abs(at.x) : abs(fract(at.x / 1.1 + 0.5) - 0.5) * 1.1, gy = type < 1.5 ? abs(abs(at.y) - wh * 0.25) : 9.0;
+            float bars = max(1.0 - smoothstep(type > 4.5 ? 0.05 : 0.012, (type > 4.5 ? 0.05 : 0.012) + fw, min(gx, gy)), (1.0 - smoothstep(0.03, 0.03 + fw, abs(at.y - (type > 4.5 ? wh * 0.22 : 0.0)))) * (1.0 - six));
+            float sash = max(bars, 1.0 - smoothstep(0.05, 0.05 + fw, -d)) * open * step(type, 6.5), shadow = smoothstep(-0.30, -0.02, at.y - wh * 0.5) * 0.65 + 0.35 * smoothstep(ww * 0.5 - 0.14, ww * 0.5, at.x * sign(n.x + n.z + 0.01));
             col *= 1.0 - 0.30 * detail * on * (1.0 - open) * smoothstep(0.30, 0.05, d) * step(at.y, -wh * 0.5);                             // the sill's shadow
             float id = vnoise(vec2(floor(u / bay) * 3.3, fl * 5.9) + floor(vWorld.y - h)), blind = step(at.y, wh * (0.5 - (0.30 - arched) * smoothstep(0.55, 0.9, id))) ;
-            vec3 joinery = mix(uTrim, vec3(0.16, 0.17, 0.18), modern); col = mix(col, joinery * 0.92, max(frame, sill * (1.0 - modern)) * detail); col = mix(col, joinery * (1.0 - 0.45 * shadow), sash * detail);
+            vec3 joinery = mix(uTrim, vec3(0.16, 0.17, 0.18), max(modern, six)); col = mix(col, joinery * 0.92, max(frame, sill * (1.0 - modern)) * detail); col = mix(col, joinery * (1.0 - 0.45 * shadow), sash * detail);
             glass = mix(uTrim * 0.30, pane(n, v, id), mix(1.0, blind, 0.8)) * (1.0 - 0.55 * shadow); glassy = mix(on * ww * wh / (bay * max(low > 0.5 ? lift : fh, 1.0)) * 0.86, open * (1.0 - sash), detail);
-            if (uWinter > 0.5) col = mix(col, SNOW, detail * on * step(abs(at.x), ww * 0.5 + 0.14) * (1.0 - smoothstep(0.05, 0.05 + fw, abs(at.y + wh * 0.5 - 0.02 + 0.05 * vnoise(vec2(u * 3.0, fl))))));  // snow on the sills
+            if (uWinter > 0.5) col = mix(col, SNOW, (1.0 - 0.6 * six) * detail * on * step(abs(at.x), ww * 0.5 + 0.14) * (1.0 - smoothstep(0.05, 0.05 + fw, abs(at.y + wh * 0.5 - 0.02 + 0.05 * vnoise(vec2(u * 3.0, fl))))));  // snow on the sills
           }
           if (uWinter > 0.5) col = mix(col, SNOW, (1.0 - smoothstep(0.0, 0.10, h - uSnow * (0.75 + 0.8 * fbm(vec2(u * 0.7, 2.0)))) ) * 0.95); // drifted against the foot
         } else { // roofs: slate courses on the slopes, membrane or gravel on the flats

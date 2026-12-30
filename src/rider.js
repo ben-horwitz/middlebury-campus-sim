@@ -58,7 +58,7 @@ export function createRider(kit = 'scooter') { // or 'ski': on skis with poles (
     return L;
   };
   const left = side(-1), right = side(1);
-  if (ski) for (const L of [left, right]) { hard(skiShape(1.66, 0.092, NAVY), L.foot).position.y = -0.045; hard(join([rod([0, -0.03, 0.02], [0, -1.02, 0.42], 0.008, STEEL), rod([0, 0.05, -0.01], [0, -0.09, 0.044], 0.017, BLACK), paint(new THREE.CylinderGeometry(0.045, 0.045, 0.008, 14).rotateX(0.38).translate(0, -0.94, 0.388), BLACK)]), L.hand); }
+  const gear = []; if (ski) for (const L of [left, right]) { const m = hard(skiShape(1.66, 0.092, NAVY), L.foot); m.position.y = -0.045; gear.push(m, hard(join([rod([0, -0.03, 0.02], [0, -1.02, 0.42], 0.008, STEEL), rod([0, 0.05, -0.01], [0, -0.09, 0.044], 0.017, BLACK), paint(new THREE.CylinderGeometry(0.045, 0.045, 0.008, 14).rotateX(0.38).translate(0, -0.94, 0.388), BLACK)]), L.hand)); }
 
   const A = V(0, 0, 0), B = V(0, 0, 0), D = V(0, 0, 0), K = V(0, 0, 0), W = V(0, 0, 0), M = new THREE.Matrix4(), E = new THREE.Euler();
   const limb = (up, low, a, b, u, l, pole) => { // two bones from a to b, bending toward pole; returns where the end really got to
@@ -71,13 +71,14 @@ export function createRider(kit = 'scooter') { // or 'ski': on skis with poles (
   const ease = (v, to, k) => v + (to - v) * Math.min(1, k);
 
   function glide(dt, o) { // on skis: knees and ankles flexed, hands ahead; tucked when going flat out; or sitting on the chair
-    time += dt; tuck = ease(tuck, o.tuck ? 1 : 0, dt * 4); bend = ease(bend, o.brake ? 1 : 0, dt * 6); air = ease(air, o.air ? 1 : 0, dt * 9); const sit = o.sit ? 1 : 0, wide = 0.105 + bend * 0.12, turn = THREE.MathUtils.clamp(o.dyaw * 0.35, -1, 1); bank = ease(bank, turn, dt * 6);
+    time += dt; tuck = ease(tuck, o.tuck ? 1 : 0, dt * 4); bend = ease(bend, o.brake ? 1 : 0, dt * 6); air = ease(air, o.air ? 1 : 0, dt * 9); const sit = o.sit ? 1 : 0, sled = o.sit === 'sled'; for (const m of gear) m.visible = !sled; const wide = 0.105 + bend * 0.12, turn = THREE.MathUtils.clamp(o.dyaw * 0.35, -1, 1); bank = ease(bank, turn, dt * 6);
     pelvis.position.set(0, sit ? 0.60 : 0.86 - tuck * 0.20 - air * 0.08 - Math.abs(bank) * 0.06 + 0.012 * Math.sin(time * 7) * Math.min(1, o.speed / 12), sit ? 0.10 : 0.13 + tuck * 0.10); pelvis.rotation.set(sit ? 0.05 : -0.42 - tuck * 0.35, -bank * 0.12, 0);
     torso.rotation.set(sit ? -0.05 : -0.22 - tuck * 0.42, bank * 0.16, bank * 0.22); pelvis.updateMatrix(); torso.updateMatrix(); M.multiplyMatrices(pelvis.matrix, torso.matrix);
     head.rotation.set(sit ? 0.05 : 0.46 + tuck * 0.58, bank * 0.25 + (sit ? 0.4 * Math.sin(time * 0.5) : 0), -bank * 0.2);
+    if (sled) { pelvis.position.set(0, 0.84, 0.36); pelvis.rotation.set(-0.12, 0, 0); torso.rotation.set(-0.30, 0, bank * -0.18); head.rotation.set(0.34, bank * -0.3, 0); pelvis.updateMatrix(); torso.updateMatrix(); M.multiplyMatrices(pelvis.matrix, torso.matrix); } // astride the snowmobile
     for (const L of [left, right]) {
-      if (sit) leg(L, L.s * 0.13, 0.10, -0.42, 0, 0.12, L.s * 0.1); else leg(L, L.s * wide, 0.05, 0.02 - L.s * bank * 0.10, L.s * bend * 0.24, 0, L.s * 0.12);
-      A.set(L.s * 0.225, 0.435, 0).applyMatrix4(M); limb(L.upper, L.fore, A, sit ? V(L.s * 0.20, 0.72, -0.22) : V(L.s * (0.36 - tuck * 0.22), 0.98 - tuck * 0.10, -0.38 - tuck * 0.10), 0.29, 0.26, V(L.s * 0.8, -0.5, 0.5));
+      if (sled) leg(L, L.s * 0.34, 0.30, -0.16, L.s * -0.08, 0, L.s * 0.5); else if (sit) leg(L, L.s * 0.13, 0.10, -0.42, 0, 0.12, L.s * 0.1); else leg(L, L.s * wide, 0.05, 0.02 - L.s * bank * 0.10, L.s * bend * 0.24, 0, L.s * 0.12);
+      A.set(L.s * 0.225, 0.435, 0).applyMatrix4(M); limb(L.upper, L.fore, A, sled ? V(L.s * 0.35, 1.07 - bank * L.s * 0.02, -0.10 + bank * L.s * 0.10) : sit ? V(L.s * 0.20, 0.72, -0.22) : V(L.s * (0.36 - tuck * 0.22), 0.98 - tuck * 0.10, -0.38 - tuck * 0.10), 0.29, 0.26, V(L.s * 0.8, -0.5, 0.5));
       L.hand.position.copy(B); L.hand.rotation.set(sit ? 0.9 : 0.50 + tuck * 0.85, L.s * -0.12, 0);
     }
   }

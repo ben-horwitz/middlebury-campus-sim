@@ -83,6 +83,8 @@ export function buildLayer(data, field, renderer) {
   }
   for (const s of data.stalls || []) { const [x, z, ux, uz, n, w, d] = s; for (let i = 0; i <= n; i++) { const a = [x + ux * w * i, z + uz * w * i]; line([a, [a[0] - uz * d, a[1] + ux * d]], 0.11, C.white); } } // parking spaces
 
+  for (const [x0, z0, x1, z1, w] of data.hatch || []) { const q = Array.from({ length: 13 }, (_, i) => [x0 + (x1 - x0) * i / 12, z0 + (z1 - z0) * i / 12]); strip(q, w + 0.7, C.asphalt, { round: false, kind: 2 }); strip(q, w, C.white, { round: false, kind: 3 }); } // striped walkways across a lot
+
   // ---- the two pictures
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 2)); geo.setAttribute('aCol', new THREE.Float32BufferAttribute(K, 4)); geo.setAttribute('aRoad', new THREE.Float32BufferAttribute(A, 4));
   const uRect = { value: new THREE.Vector4() }, mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({

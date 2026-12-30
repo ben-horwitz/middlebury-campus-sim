@@ -6,7 +6,7 @@
 // ball flies, bounces and rolls by what it lands on: green, fairway, rough or sand. Trees and buildings stop it; water
 // costs a stroke. Q and E change the club, Enter goes on to the next hole. Your card is kept in this browser.
 import * as THREE from 'three';
-import { solidMaterial, paint } from './look.js';
+import { U, solidMaterial, paint } from './look.js';
 import { toPts, inside, area } from './geom.js';
 
 const YD = 0.9144, G = 9.81, DT = 1 / 120;
@@ -45,7 +45,7 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
 
   // ---- things to see
   const mat = solidMaterial(0.2), cloth = solidMaterial(0), group = new THREE.Group(), mesh = (g, hex, m = mat) => { const q = new THREE.Mesh(paint(g, hex), m); q.frustumCulled = false; group.add(q); return q; }; cloth.side = THREE.DoubleSide; group.visible = false; scene.add(group);
-  const ball = mesh(new THREE.SphereGeometry(0.04, 20, 14), '#fbfbf7'), pole = mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 8).translate(0, 1.2, 0), '#f1efe6'), cup = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 24), '#15181a'), flag = mesh(new THREE.PlaneGeometry(0.62, 0.40, 8, 2).translate(0.32, 2.18, 0), '#d8482c', cloth), blocks = [0, 1].map(() => mesh(new THREE.BoxGeometry(0.22, 0.14, 0.12), '#ffffff'));
+  const ball = mesh(new THREE.SphereGeometry(0.04, 20, 14), '#fbfbf7'), white = ball.geometry, yellow = paint(new THREE.SphereGeometry(0.04, 20, 14), '#f6ea12'), pole = mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 8).translate(0, 1.2, 0), '#f1efe6'), cup = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 24), '#15181a'), flag = mesh(new THREE.PlaneGeometry(0.62, 0.40, 8, 2).translate(0.32, 2.18, 0), '#d8482c', cloth), blocks = [0, 1].map(() => mesh(new THREE.BoxGeometry(0.22, 0.14, 0.12), '#ffffff'));
   const ring = mesh(new THREE.RingGeometry(0.86, 1.0, 48).rotateX(-Math.PI / 2), '#ffffff', cloth), path = Array.from({ length: 22 }, () => mesh(new THREE.SphereGeometry(0.06, 8, 6), '#ffffff'));
   const trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75 })); trail.frustumCulled = false; group.add(trail);
 
@@ -155,7 +155,7 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
     const u = aim(), moving = mode === 'fly' || mode === 'roll', B = moving || mode === 'rest' ? before : p, snowy = snow.depthAt(p.x, p.z);
     hitAt += dt; const gone = moving || mode === 'rest', off = 0.84; // standing to the ball, side on to the hole
     player.stand(dt, B.x + u[1] * off, B.z - u[0] * off, st.camYaw - Math.PI / 2, { back: held >= 0 ? power : 0, through: gone ? Math.min(1, 0.05 + hitAt / 0.32) : 0, putt: club === PUTTER });
-    const r = 0.04; ball.position.set(p.x, p.y + r + snowy, p.z);
+    const r = 0.04; ball.geometry = U.uWinter.value > 0.5 ? yellow : white; ball.position.set(p.x, p.y + r + snowy, p.z);
     if (moving || mode === 'rest') { // follow the ball, a little behind and above
       const sp = Math.hypot(v.x, v.z), d = sp > 0.5 && moving ? [v.x / sp, v.z / sp] : [-Math.sin(st.camYaw), -Math.cos(st.camYaw)], back = club === PUTTER ? 3.4 : 11, up = club === PUTTER ? 1.7 : 4.5; eye.set(p.x - d[0] * back, 0, p.z - d[1] * back); eye.y = Math.max(p.y + up, floor(eye.x, eye.z) + 1.6); cam.lerp(eye, 1 - Math.exp(-dt * (club === PUTTER ? 3 : 2.4))); cam.y = Math.max(cam.y, floor(cam.x, cam.z) + 1.2); camera.position.copy(cam); camera.lookAt(p.x, p.y + 0.3, p.z);
     } else if (mode === 'done') { const a = idle * 0.18; eye.set(p.x + Math.cos(a) * 6, 0, p.z + Math.sin(a) * 6); eye.y = floor(eye.x, eye.z) + 2.6; camera.position.lerp(eye, 1 - Math.exp(-dt * 2)); camera.lookAt(p.x, p.y + 1, p.z); }

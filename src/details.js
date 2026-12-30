@@ -113,6 +113,9 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind, she
       for (let k = 0; y0 + k * 0.46 < y1; k++) { const y = y0 + k * 0.46, l = k % 2 ? 0.8 : 0.5, m = 1.3 - l; A.box(-0.04, l, y, y + 0.43, -0.2, 0.045, c); P.box(-m, 0.04, y, y + 0.43, -0.2, 0.045, c); } }); },
     bracket(o, F) { const { w, h, y, d } = o; F.box(-w / 2, w / 2, y - h * 0.4, y, 0, d, T); F.box(-w / 2, w / 2, y - h, y - h * 0.4, 0, d * 0.45, T); }, // under a deep eave
     pane(o, F) { const { w, h, y } = o, d = o.d || 0; F.box(-w / 2 - 0.1, w / 2 + 0.1, y - 0.1, y + h + 0.1, d, d + 0.06, o.col ? rgb(o.col) : T); F.glass(0, w, y, h, d + 0.075, o.type ?? 3); }, // one window with its frame
+    lights(o, F) { // a bank of plain panes in one frame: cols wide, rows of the given heights from the bottom up
+      const { w, y, rows, cols, gap = 0.12 } = o, d = o.d ?? 0.05, H = rows.reduce((a, b) => a + b + gap, gap), c = rgb(o.col), pw = (w - gap * (cols + 1)) / cols; F.box(-w / 2, w / 2, y, y + H, 0, d, c); let v = y + gap;
+      for (const h of rows) { for (let i = 0; i < cols; i++) F.glass(-w / 2 + gap + pw / 2 + i * (pw + gap), pw, v, h, d + 0.03, 7); v += h + gap; } },
     box(o, F) { const { w, y, d = 0.3 } = o; F.box(-w / 2, w / 2, y[0], y[1], o.d0 || 0, d, rgb(o.col), o.stone ? 1.3 : N); }, // a plain block on the wall: a pier, a panel, a frame
     garage(o, F) { const W = 2.6, c = T.map(v => v * 0.9); for (let i = 0; i < o.n; i++) { const s = (i - (o.n - 1) / 2) * (W + 0.45); F.box(s - W / 2 - 0.14, s + W / 2 + 0.14, o.y, o.y + 2.3, 0, 0.05, T); for (let k = 0; k < 4; k++) F.box(s - W / 2, s + W / 2, o.y + 0.02 + k * 0.54, o.y + 0.52 + k * 0.54, 0, 0.085, c); } },
     porch(o, F) { // a verandah: posts, a rail and a shed roof

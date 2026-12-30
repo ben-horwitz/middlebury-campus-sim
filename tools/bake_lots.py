@@ -58,4 +58,5 @@ for lot, name in lots:
         if not inside(lot, m[0] + n[0] * 10, m[1] + n[1] * 10): continue  # too narrow to back out of
         row(A, B, 0.15)
     print(name, round(area(lot[0])), 'm2', len(taken) - before, 'spaces')
+for h in S['ground'].get('stallsByHand', []): rows += h['rows']  # lots laid out by hand from the aerial
 S['ground']['stalls'] = rows; json.dump(S, open(f'data/{a.name}-style.json', 'w'), separators=(',', ':'), ensure_ascii=False); print(len(rows), 'rows', sum(r[4] for r in rows), 'spaces')
