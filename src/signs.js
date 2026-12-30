@@ -12,7 +12,7 @@ export function createSigns({ places = [], player, go }) {
   let next = 0;
   function update(now) {
     const p = player.pos;
-    if (now > next) { next = now + 300; places.forEach((q, i) => { const d = Math.hypot(q.at[0] - p.x, q.at[1] - p.z), b = blades[i]; b.lastChild.textContent = far(d); b.classList.toggle('left', turn(p, q.at) < 0); }); }
+    if (now > next) { next = now + 300; places.forEach((q, i) => { const d = Math.hypot(q.at[0] - p.x, q.at[1] - p.z), b = blades[i]; b.lastChild.textContent = q.go === 'ski' ? '' : far(d); b.classList.toggle('left', turn(p, q.at) < 0); }); }
     if (!strip.clientWidth) return; const k = Math.min(2, devicePixelRatio || 1), W = strip.clientWidth, H = strip.clientHeight; if (strip.width !== Math.round(W * k)) { strip.width = Math.round(W * k); strip.height = Math.round(H * k); }
     c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, W, H); const head = -player.state.camYaw, view = 1.25, X = a => W / 2 + Math.atan2(Math.sin(a - head), Math.cos(a - head)) / view * W / 2;
     c.textAlign = 'center'; c.textBaseline = 'middle';
