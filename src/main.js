@@ -22,6 +22,7 @@ import { installDebug } from './debug.js';
 import { buildShops } from './shops.js';
 import { createSigns } from './signs.js';
 import { createGolf } from './golf.js';
+import { createMap } from './map.js';
 import { createLife } from './life.js';
 import { buildStructures, buildDecks } from './built.js';
 import { lowerGround } from './stadium.js';
@@ -127,6 +128,7 @@ async function main() {
 
   const golf = createGolf({ data, card, scene, camera, dom: canvas, player, heightAt, solids: buildings.solids, trunks: pts, ground, snow, season: () => season, onChange: (on, was) => choose(on ? 'fall' : was) }); // the course opens in fall
   const signs = createSigns({ places: style?.places, player, go: p => { if (p.go === 'golf') golf.start(); else if (p.go === 'ski') skiing(); else { if (player.state.fly) player.setFly(false); player.go(...p.from); player.look(Math.atan2(-(p.at[0] - player.pos.x), -(p.at[1] - player.pos.z)), p.up ?? 0.04); player.state.yaw = player.state.camYaw; player.state.roll = 0; } canvas.focus(); } });
+  const map = createMap({ data, field, places: style?.places, shops: shops.placed, player, season: () => season, allowed: () => !golf.on && !ski?.on, onGo: () => { $('bowl-ask').hidden = true; canvas.focus(); } });
   addEventListener('keydown', e => { if (e.code === 'KeyG' && !ski?.on && !e.repeat && !e.ctrlKey && !e.metaKey) golf.on ? golf.stop() : golf.start(); });
 
   // spawn at the campus's start point (else the origin), or the nearest point to it outside every building (spiral search)
@@ -174,7 +176,7 @@ async function main() {
   const focus = new THREE.Vector3(), aim = new THREE.Vector3();
   const frame = dt => {
     if (ski?.on) { snow.update(dt, player.pos, camera, renderer.domElement.height, false); const sky = snow.state.sky; if (Math.abs(sky - over) > 0.004) { over = sky; setWeather(over); } ski.frame(dt); return; }
-    U.uTime.value += dt; if (golf.on) golf.update(dt); else { player.update(dt); signs.update(performance.now()); } touch.update();
+    U.uTime.value += dt; if (golf.on) golf.update(dt); else { if (!map.on) player.update(dt); signs.update(performance.now()); map.update(performance.now()); } touch.update();
     const fc = window.toolkit?.freeCam; // debug: a free camera { pos: [x, y, z], at: [x, y, z] }
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     camera.updateMatrixWorld(); sky.update(camera.position); life.update(dt, camera);
@@ -187,7 +189,7 @@ async function main() {
     renderer.render(scene, camera);
   };
   const info = { name, buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, life: life.stats };
-  installDebug({ renderer, frame, player, heightAt, info, camera, records: buildings.records, solids: buildings.solids, trunks: pts, snow, choose, snowfall, golf, ground, life, shops: shops.placed });
+  installDebug({ renderer, frame, player, heightAt, info, camera, records: buildings.records, solids: buildings.solids, trunks: pts, snow, choose, snowfall, golf, map, ground, life, shops: shops.placed });
   console.info('toolkit: built', info);
 
   // keep it smooth: if frames run long for a while, draw fewer pixels; if there is room, draw more
@@ -200,7 +202,7 @@ async function main() {
   clearTimeout(slow);
   bar(1, '');
   $('loading').classList.add('done');
-  if (season === 'winter') setTimeout(() => { if (season === 'winter' && !golf.on && !ski?.on) $('bowl-ask').hidden = false; }, 5000);
+  if (season === 'winter') setTimeout(() => { if (season === 'winter' && !golf.on && !ski?.on && !map.on) $('bowl-ask').hidden = false; }, 5000);
 }
 
 main().catch(e => { console.error(e); if (!$('loading').classList.contains('error')) fail(`Something went wrong: ${e.message}`); });

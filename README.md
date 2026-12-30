@@ -16,7 +16,7 @@ python3 tools/serve.py 5390     # then open http://127.0.0.1:5390/
 Click and move the mouse to look (or drag), WASD or arrows to walk, Shift to run, Space to jump. Press F to fly: Space goes up, C
 goes down, the mouse wheel sets the speed, and F again lands. Look at a building
 to see its name. P swaps the panther for a football player on an electric scooter (or `?as=rider`). The signpost lists places:
-click a blade to go there. G starts a round of golf, where the panther stands up on two legs.
+click a blade to go there. M opens the campus map (`src/map.js`): drag, zoom, search, and tap a spot to go there. G starts a round of golf, where the panther stands up on two legs.
 
 On a phone or tablet: the left side of the screen is a stick (push it to the rim to run), the right side looks around, and
 the buttons jump and fly. Phones get lighter graphics (`src/quality.js`; `?lite=0` or `?lite=1` overrides).
