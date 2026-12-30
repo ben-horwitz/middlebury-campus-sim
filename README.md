@@ -2,7 +2,7 @@
 
 A walkable 3D model of the Middlebury College campus in Vermont that runs in the browser.
 
-**Unofficial student project. Not affiliated with, endorsed by or connected to Middlebury College.** No college
+**Unofficial project by Ben Horwitz. Not affiliated with, endorsed by or connected to Middlebury College.** No college
 logos, seals or mascot artwork are used.
 
 It is a static site: no backend, no build step, no chat, and no outside requests at runtime.
