@@ -112,7 +112,7 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind, she
     quoins(o) { const c = o.col ? rgb(o.col) : T, [y0, y1] = o.y; around(y1).forEach(e => { const p = e.prev; if (e.L < 1.6 || p.L < 1.6 || p.n[0] * e.r[0] + p.n[1] * e.r[1] > -0.6) return; const A = frame(e.a, e.r, e.n), P = frame(p.b, p.r, p.n);
       for (let k = 0; y0 + k * 0.46 < y1; k++) { const y = y0 + k * 0.46, l = k % 2 ? 0.8 : 0.5, m = 1.3 - l; A.box(-0.04, l, y, y + 0.43, -0.2, 0.045, c); P.box(-m, 0.04, y, y + 0.43, -0.2, 0.045, c); } }); },
     bracket(o, F) { const { w, h, y, d } = o; F.box(-w / 2, w / 2, y - h * 0.4, y, 0, d, T); F.box(-w / 2, w / 2, y - h, y - h * 0.4, 0, d * 0.45, T); }, // under a deep eave
-    pane(o, F) { const { w, h, y } = o, d = o.d || 0; F.box(-w / 2 - 0.1, w / 2 + 0.1, y - 0.1, y + h + 0.1, d, d + 0.06, o.col ? rgb(o.col) : T); F.glass(0, w, y, h, d + 0.075, o.type ?? 3); }, // one window with its frame
+    pane(o, F) { const { w, h, y } = o, d = o.d || 0; F.box(-w / 2 - 0.1, w / 2 + 0.1, y - 0.1, y + h + 0.1, d, d + 0.06, o.col ? rgb(o.col) : T); F.glass(0, w, y, h, d + 0.095, o.type ?? 3); }, // one window with its frame
     lights(o, F) { // a bank of plain panes in one frame: cols wide, rows of the given heights from the bottom up
       const { w, y, rows, cols, gap = 0.12 } = o, d = o.d ?? 0.05, H = rows.reduce((a, b) => a + b + gap, gap), c = rgb(o.col), pw = (w - gap * (cols + 1)) / cols; F.box(-w / 2, w / 2, y, y + H, 0, d, c); let v = y + gap;
       for (const h of rows) { for (let i = 0; i < cols; i++) F.glass(-w / 2 + gap + pw / 2 + i * (pw + gap), pw, v, h, d + 0.03, 7); v += h + gap; } },

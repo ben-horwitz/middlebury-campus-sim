@@ -268,6 +268,8 @@ function parts(B, list, base, own, ownKind, foot, same) {
       else if (e < p.r[1]) { const f = at(k + 1, e), g = at(k, e); B.quad([[d[0], y1, d[1]]], [[c[0], y1, c[1]]], [[f[0], y1, f[1]]], [[g[0], y1, g[1]]], [0, 1, 0], roof);
         B.quad([[g[0], y0, g[1]]], [[f[0], y0, f[1]]], [[f[0], y1, f[1]]], [[g[0], y1, g[1]]], [-Math.cos(t), 0, -Math.sin(t)], wall); }
     }
+    const inn = p.inner === undefined ? 0 : p.inner; if (p.a[1] - p.a[0] < 359 && inn < p.r[1]) for (const k of [0, n]) { // close the two ends of the curve
+      const c = at(k, p.r[0]), d = at(k, inn), t = k ? a1 : a0, g = k ? 1 : -1, L = p.r[0] - inn; B.quad([[c[0], y0, c[1]], [0, y0 - base]], [[d[0], y0, d[1]], [L, y0 - base]], [[d[0], y1, d[1]], [L, y1 - base]], [[c[0], y1, c[1]], [0, y1 - base]], [-Math.sin(t) * g, 0, Math.cos(t) * g], wall, [y1 - base, kind], [3.6, 1.6, 3, 0]); }
   }
 }
 
