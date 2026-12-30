@@ -15,8 +15,8 @@ import * as THREE from 'three';
 import { createPanther } from './panther.js';
 import { createRider } from './rider.js';
 
-const R = 0.42, STEP = 0.55, TALL = 1.6, HULL = 0.9, WALK = 3.4, SPRINT = 10.5, EYE = 1.12;
-const CAST = { panther: { eye: 1.42, dist: 4.6 }, rider: { eye: 1.42, dist: 4.7 } }, CRUISE = 13, FAST = 34; // the electric scooter: cruising and flat out, m/s
+const R = 0.42, STEP = 0.55, TALL = 1.6, HULL = 0.9, WALK = 3.4, SPRINT = 12, EYE = 1.12;
+const CAST = { panther: { eye: 1.3, dist: 4.7 }, rider: { eye: 1.42, dist: 4.7 } }, CRUISE = 13, FAST = 34; // the electric scooter: cruising and flat out, m/s
 const FLY = 28, FLY_MIN = 6, FLY_MAX = 120, CEILING = 450; // metres per second, metres above the ground
 
 export function createPlayer({ camera, dom, heightAt, solids, bound, snow }) {
@@ -109,9 +109,9 @@ export function createPlayer({ camera, dom, heightAt, solids, bound, snow }) {
     if (st.fly) return flyStep(dt);
     const x0 = pos.x, z0 = pos.z; let dx = 0, dz = 0;
     if (st.who === 'rider') { // momentum: push up to speed, steer, coast to a stop
-      const on = move.lengthSq() > 0, top = on ? (st.sprint ? FAST : CRUISE) / (1 + 4 * snow.depthAt(pos.x, pos.z) + 1.4 * snow.wet(pos.x, pos.z)) : 0;
+      const on = move.lengthSq() > 0, top = on ? (st.sprint ? FAST : CRUISE) / (1 + 1.3 * snow.depthAt(pos.x, pos.z) + 1.4 * snow.wet(pos.x, pos.z)) : 0;
       if (on) { const want = Math.atan2(-move.x, -move.z); st.yaw += Math.atan2(Math.sin(want - st.yaw), Math.cos(want - st.yaw)) * Math.min(1, dt * 5); }
-      st.roll += Math.max(-(on ? 7 : 3.5) * dt, Math.min((st.sprint ? 7 : 5) * dt, top - st.roll));
+      st.roll += Math.max(-(on ? 14 : 7) * dt, Math.min((st.sprint ? 15 : 9) * dt, top - st.roll));
       dx = -Math.sin(st.yaw) * st.roll * dt; dz = -Math.cos(st.yaw) * st.roll * dt;
     } else if (move.lengthSq() > 0) {
       move.multiplyScalar((st.sprint ? SPRINT : WALK) / (1 + 2.6 * snow.depthAt(pos.x, pos.z) + 1.4 * snow.wet(pos.x, pos.z)) * dt);
@@ -145,7 +145,7 @@ export function createPlayer({ camera, dom, heightAt, solids, bound, snow }) {
     camera.position.copy(pivot).addScaledVector(dir, st.camDist);
     rig.visible = st.camDist > 1.5; // pressed against a wall: don't fill the screen with the back of the character
     camera.lookAt(pivot);
-    const fov = (camera.aspect < 1 ? 75 : 55) + (st.sprint && moved > 0 ? 4 : 0);
+    const fov = (camera.aspect < 1 ? 75 : 55) + (st.who === 'rider' ? Math.min(16, st.speed * 0.5) : st.sprint && moved > 0 ? 5 : 0);
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
   }
 

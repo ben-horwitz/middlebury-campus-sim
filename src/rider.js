@@ -1,15 +1,15 @@
-// rider.js: the other character, a football player on a kick scooter with the ball tucked under one arm.
+// rider.js: the other character, a football player on an electric scooter with the ball tucked under one arm.
 //
 // Uniform from photographs of Middlebury home games: navy jersey and pants, white numerals, belt, socks and gloves, navy
 // helmet with white wings and stripes. The number is 00, so it is nobody's in particular; no logo, lettering or likeness.
-// The player pushes with the right foot (paced by distance, so the foot stays put on the ground), stands on when coasting, tucks
-// in when going flat out, and leans into turns. Everything faces -z.
+// Both feet stay on the deck: a motor in the back wheel does the work. The player tucks in when going flat out and leans
+// into turns. Everything faces -z.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solidMaterial, paint } from './look.js';
 import { buildSkin } from './skin.js';
 
-const NAVY = '#13264d', WHITE = '#dfe0e2', STEEL = '#8d9299', BLACK = '#17181b', LEATHER = '#6e3a20', WHEEL = 0.1, DECK = 0.125;
+const NAVY = '#13264d', WHITE = '#dfe0e2', STEEL = '#8d9299', BLACK = '#17181b', LEATHER = '#6e3a20', WHEEL = 0.112, GLOW = '#7cc4ff', DECK = 0.125;
 const join = list => mergeGeometries(list.map(g => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; }));
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
 const tube = (pts, r, hex, closed = false) => paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p)), closed), pts.length * 8, r, 8, closed), hex);
@@ -25,12 +25,12 @@ export function createRider() {
   const steer = new THREE.Group(), front = new THREE.Group(), back = new THREE.Group(); lean.add(steer, back); steer.add(front); steer.position.set(0, 0, -0.44); front.position.set(0, WHEEL, 0); back.position.set(0, WHEEL, 0.40);
   const deck = new THREE.Shape(); deck.moveTo(-0.055, -0.34); deck.lineTo(0.055, -0.34); deck.quadraticCurveTo(0.082, -0.30, 0.082, -0.2); deck.lineTo(0.082, 0.22); deck.quadraticCurveTo(0.08, 0.31, 0.04, 0.33); deck.lineTo(-0.04, 0.33); deck.quadraticCurveTo(-0.08, 0.31, -0.082, 0.22); deck.lineTo(-0.082, -0.2); deck.quadraticCurveTo(-0.082, -0.30, -0.055, -0.34);
   const plate = (h, y, hex, s = 1) => paint(new THREE.ExtrudeGeometry(deck, { depth: h, bevelEnabled: false, curveSegments: 8 }).rotateX(Math.PI / 2).scale(s, 1, s).translate(0, y, 0), hex);
-  hard(join([plate(0.03, DECK - 0.004, STEEL), plate(0.006, DECK, BLACK, 0.93), rod([0, 0.105, -0.31], [0, 0.26, -0.425], 0.019, STEEL), rod([-0.032, 0.105, 0.30], [-0.032, WHEEL, 0.40], 0.009, STEEL), rod([0.032, 0.105, 0.30], [0.032, WHEEL, 0.40], 0.009, STEEL),
-    paint(new THREE.CylinderGeometry(0.117, 0.117, 0.052, 20, 1, true, -0.5, 1.6).rotateZ(Math.PI / 2).translate(0, WHEEL, 0.40), NAVY)]), lean).material.side = THREE.DoubleSide;
+  hard(join([plate(0.055, DECK - 0.004, BLACK, 1.12), plate(0.012, DECK - 0.036, GLOW, 1.14), plate(0.006, DECK, '#2b2d31', 1.02), rod([0, 0.105, -0.31], [0, 0.26, -0.425], 0.019, STEEL), rod([-0.032, 0.105, 0.30], [-0.032, WHEEL, 0.40], 0.009, STEEL), rod([0.032, 0.105, 0.30], [0.032, WHEEL, 0.40], 0.009, STEEL),
+    paint(new THREE.CylinderGeometry(0.128, 0.128, 0.066, 20, 1, true, -0.5, 1.6).rotateZ(Math.PI / 2).translate(0, WHEEL, 0.40), NAVY), paint(new THREE.BoxGeometry(0.05, 0.022, 0.012).translate(0, 0.20, 0.512), '#ff2a22')]), lean).material.side = THREE.DoubleSide;
   const BAR = 1.0, GRIP = 0.10; // the stem rakes back toward the rider
-  hard(join([rod([0, 0.21, 0.012], [0, BAR, GRIP], 0.0165, STEEL), rod([0, 0.24, 0.015], [0, 0.42, 0.034], 0.024, NAVY), rod([-0.27, BAR, GRIP], [0.27, BAR, GRIP], 0.0125, STEEL), rod([-0.28, BAR, GRIP], [-0.16, BAR, GRIP], 0.018, BLACK), rod([0.16, BAR, GRIP], [0.28, BAR, GRIP], 0.018, BLACK),
+  hard(join([rod([0, 0.21, 0.012], [0, BAR, GRIP], 0.024, BLACK), rod([0, 0.24, 0.015], [0, 0.50, 0.042], 0.031, NAVY), paint(new THREE.BoxGeometry(0.10, 0.055, 0.03).rotateX(-0.7).translate(0, BAR + 0.02, GRIP - 0.005), BLACK), paint(new THREE.BoxGeometry(0.075, 0.035, 0.004).rotateX(-0.7).translate(0, BAR + 0.034, GRIP + 0.008), GLOW), paint(new THREE.CylinderGeometry(0.036, 0.030, 0.05, 18).rotateX(Math.PI / 2).translate(0, 0.84, 0.045), BLACK), paint(new THREE.CylinderGeometry(0.030, 0.030, 0.006, 18).rotateX(Math.PI / 2).translate(0, 0.84, 0.018), '#fffbe8'), rod([-0.27, BAR, GRIP], [0.27, BAR, GRIP], 0.0125, STEEL), rod([-0.28, BAR, GRIP], [-0.16, BAR, GRIP], 0.018, BLACK), rod([0.16, BAR, GRIP], [0.28, BAR, GRIP], 0.018, BLACK),
     rod([-0.03, 0.225, 0.013], [-0.03, WHEEL, 0], 0.009, STEEL), rod([0.03, 0.225, 0.013], [0.03, WHEEL, 0], 0.009, STEEL), rod([-0.036, 0.225, 0.013], [0.036, 0.225, 0.013], 0.013, STEEL)]), steer);
-  const wheel = () => join([paint(new THREE.TorusGeometry(WHEEL - 0.014, 0.014, 10, 32).rotateY(Math.PI / 2), BLACK), rod([-0.026, 0, 0], [0.026, 0, 0], 0.018, STEEL), ...[0, 1, 2, 3, 4].map(i => { const a = i * 1.2566; return rod([0, 0, 0], [0, Math.cos(a) * 0.08, Math.sin(a) * 0.08], 0.0085, WHITE); })]);
+  const wheel = () => join([paint(new THREE.TorusGeometry(WHEEL - 0.024, 0.024, 12, 32).rotateY(Math.PI / 2), BLACK), rod([-0.024, 0, 0], [0.024, 0, 0], 0.058, STEEL), rod([-0.028, 0, 0], [0.028, 0, 0], 0.02, NAVY), ...[0, 1, 2, 3, 4].map(i => { const a = i * 1.2566; return rod([0, 0, 0], [0, Math.cos(a) * 0.08, Math.sin(a) * 0.08], 0.0085, WHITE); })]);
   hard(wheel(), front); hard(wheel(), back);
 
   // ---- the player
@@ -60,7 +60,7 @@ export function createRider() {
   const ease = (v, to, k) => v + (to - v) * Math.min(1, k);
 
   function pose(dt, o, rest) {
-    time += dt; tuck = ease(tuck, o.speed > 8.5 ? 1 : 0, dt * 4); push = ease(push, o.speed > 0.6 && o.speed < 8 && o.going ? 1 : 0, dt * 5); air = ease(air, o.air ? 1 : 0, dt * 9);
+    time += dt; tuck = ease(tuck, o.speed > 8.5 ? 1 : 0, dt * 4); push = 0; air = ease(air, o.air ? 1 : 0, dt * 9);
     phase = push > 0.05 ? (phase + o.moved / 4.6) % 1 : 0; bank = ease(bank, THREE.MathUtils.clamp(o.dyaw * o.speed * 0.045, -0.38, 0.38), dt * 6);
     rig.position.y = -Math.min(o.sink, 0.12); rig.rotation.x = air * THREE.MathUtils.clamp(o.vy * 0.06, -0.2, 0.3); lean.rotation.z = bank; steer.rotation.y = THREE.MathUtils.clamp(o.dyaw * 0.10, -0.5, 0.5); front.rotation.x = back.rotation.x -= o.moved / WHEEL;
     // the pushing foot: swing forward to the ground, sweep back with it, step on again
