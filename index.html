@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Middlebury Campus Walk (unofficial)</title>
-<meta name="claude:search" content="A walkable 3D model of the Middlebury College campus in Vermont, built from OpenStreetMap footprints and USGS terrain. Walk with WASD and the mouse, and look at a building to see its name. Unofficial student project; a campus simulator, virtual tour or walking game.">
+<meta name="claude:search" content="A walkable 3D model of the Middlebury College campus in Vermont, built from OpenStreetMap footprints and USGS terrain. Walk, fly or ride around it in fall or winter, and play the 18-hole golf course. Unofficial student project; a campus simulator, virtual tour or walking game.">
 <link rel="icon" href="data:,">
 <!-- three.js 0.170.0, vendored from npm (vendor/three/, MIT): plain ES modules, no build step, no CDN. -->
 <script type="importmap">
@@ -14,61 +14,86 @@
 } }
 </script>
 <style>
-  /* Deliberately plain. Pick your own font, colours and panel style (README: "Make it yours"). */
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #dfe8f0; font: 13px/1.4 system-ui, sans-serif; color: #222; }
-  canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
-  /* The loading screen is plain HTML so it paints before any JavaScript runs. */
-  #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 0 16px; text-align: center; background: #dfe8f0; transition: opacity .6s; }
+  /* The look is a Vermont trailhead: dark green boards with routed cream letters, wooden arrow blades on a post. */
+  @font-face { font-family: "National Park"; src: url(vendor/national-park/national-park-latin-wght-normal.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+  :root { --board: #1f3a2e; --edge: #14271f; --cream: #f4ecd8; --wood: #6d4a2e; --grain: #7d583a; --blaze: #f0a63c; --t: env(safe-area-inset-top); --r: env(safe-area-inset-right); --b: env(safe-area-inset-bottom); --l: env(safe-area-inset-left); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--board); font: 500 15px/1.35 "National Park", system-ui, sans-serif; color: var(--cream); overscroll-behavior: none; }
+  #view { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+  button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; } button { cursor: pointer; border: 0; background: none; padding: 0; } [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid var(--blaze); outline-offset: 2px; }
+  .sign { background: var(--board); border: 2px solid var(--cream); outline: 4px solid var(--board); border-radius: 5px; box-shadow: 0 5px 14px rgb(0 0 0 / .35); }
+  /* loading: plain HTML, so it paints before any JavaScript runs */
+  #loading { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; padding: 0 20px; text-align: center; background: var(--board); transition: opacity .6s; }
   #loading.done { opacity: 0; pointer-events: none; }
-  #loading h1 { margin: 0; font-size: 22px; font-weight: 650; }
-  #loading p { margin: 0 0 8px; opacity: .75; }
-  #loading .track { width: 240px; height: 3px; background: rgb(0 0 0 / .12); overflow: hidden; }
-  #bar { height: 100%; background: #333; transform-origin: 0 50%; transform: scaleX(0); transition: transform .3s; }
-  #status { min-height: 1.4em; text-align: center; opacity: .7; max-width: 320px; }
-  #loading.error #status { opacity: 1; }
-  .hud { position: fixed; padding: 6px 10px; background: rgb(255 255 255 / .68); border-radius: 4px; pointer-events: none; }
-  #place { top: 52px; left: 50%; transform: translateX(-50%); font-size: 15px; }
-  #place:empty { display: none; }
-  #hint { left: 12px; bottom: 44px; opacity: .8; }
-  #about { left: 12px; top: 12px; font-size: 12px; }
-  .pick { right: 12px; padding: 4px; display: flex; gap: 4px; pointer-events: auto; } #season { top: 12px; } #who { top: 54px; }
-  .pick button { font: inherit; padding: 5px 12px; border: 0; border-radius: 3px; background: transparent; color: inherit; cursor: pointer; }
-  .pick button:hover { background: rgb(255 255 255 / .55); } .pick button[aria-pressed=true] { background: #223; color: #fff; } .pick button:focus-visible { outline: 2px solid #1d4f91; }
-  .pick button[hidden] { display: none; }
+  #loading h1 { margin: 0; font-size: clamp(38px, 9vw, 74px); line-height: .98; font-weight: 800; letter-spacing: -.01em; text-wrap: balance; } #loading p { margin: 14px 0 34px; max-width: 34ch; }
+  #loading .track { width: min(320px, 76vw); height: 14px; border: 2px solid var(--cream); border-radius: 3px; padding: 2px; box-sizing: border-box; }
+  #bar { height: 100%; background: var(--blaze); transform-origin: 0 50%; transform: scaleX(0); transition: transform .3s; } #status { min-height: 1.4em; margin-top: 10px; max-width: 340px; }
+  .hud { position: fixed; } .hud, .touch * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* the signpost */
+  #post { left: calc(18px + var(--l)); top: calc(16px + var(--t)); width: 236px; pointer-events: none; }
+  #post::before { content: ""; position: absolute; left: 106px; top: 40px; bottom: -26px; width: 16px; background: linear-gradient(90deg, #4c321e, var(--grain) 45%, #55391f); border-radius: 0 0 3px 3px; z-index: -1; }
+  #about { padding: 9px 13px 10px; } #about b { display: block; font-weight: 800; font-size: 24px; line-height: 1; } #about span { display: block; font-size: 12.5px; line-height: 1.25; margin-top: 5px; }
+  #blades { display: flex; flex-direction: column; gap: 5px; margin-top: 14px; }
+  .blade { pointer-events: auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; height: 29px; padding: 0 25px 0 11px; margin-right: 10px; text-align: left; font-weight: 650; font-size: 14.5px; white-space: nowrap; background: linear-gradient(178deg, var(--grain), var(--wood) 60%); clip-path: polygon(0 0, calc(100% - 15px) 0, 100% 50%, calc(100% - 15px) 100%, 0 100%); transition: transform .15s; }
+  .blade i { font-style: normal; font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; } .blade.left { padding: 0 11px 0 25px; margin: 0 0 0 10px; clip-path: polygon(15px 0, 100% 0, 100% 100%, 15px 100%, 0 50%); }
+  .blade:hover { transform: translateX(4px); filter: brightness(1.14); } .blade.left:hover { transform: translateX(-4px); } .blade.special { background: var(--blaze); color: #23170a; } .blade:focus-visible { outline: 0; filter: brightness(1.4); }
+  #places { display: none; }
+  #compass { left: 50%; top: calc(12px + var(--t)); width: min(400px, 34vw); height: 32px; transform: translateX(-50%); pointer-events: none; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .75)); }
+  /* season and character */
+  #kit { right: calc(16px + var(--r)); top: calc(16px + var(--t)); display: flex; flex-direction: column; align-items: flex-end; gap: 14px; }
+  .pick { display: flex; padding: 3px; gap: 3px; } .pick button { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 3px; font-weight: 650; } .pick svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .pick button:hover { background: rgb(244 236 216 / .14); } .pick button[aria-pressed=true] { background: var(--cream); color: var(--edge); }
+  #snowfall { font-weight: 650; padding: 5px 2px; text-decoration: underline; text-underline-offset: 3px; text-shadow: 0 1px 3px rgb(0 0 0 / .8); }
+  #place { left: 50%; bottom: calc(24px + var(--b)); transform: translateX(-50%); padding: 7px 20px 8px; font-size: 21px; font-weight: 750; line-height: 1.15; text-align: center; max-width: 70vw; box-sizing: border-box; pointer-events: none; } #place:empty { display: none; }
+  /* help, and the sources that drop up */
+  .drop { bottom: calc(12px + var(--b)); font-size: 13px; } .drop > button, .drop > a { padding: 5px 7px; color: var(--cream); text-shadow: 0 1px 3px #000, 0 0 2px #000; text-decoration: none; font-weight: 600; } .drop > button:hover { text-decoration: underline; }
+  .drop > div { position: absolute; bottom: 34px; width: max-content; max-width: min(350px, calc(100vw - 44px)); box-sizing: border-box; padding: 12px 15px; font-size: 13.5px; } #help { left: calc(12px + var(--l)); } #help > div { left: 6px; } #credit { right: calc(10px + var(--r)); z-index: 3; font-size: 12px; } #credit > div { right: 6px; }
+  #credit ul { margin: 0; padding: 0; list-style: none; } #credit li + li { margin-top: 7px; } #credit li a { color: var(--blaze); } #help dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; } #help dt { font-weight: 800; } #help dd { margin: 0; }
+  /* golf */
+  #golf { position: fixed; inset: 0; pointer-events: none; } #golf > * { pointer-events: auto; } #golf button, #golf select { font-weight: 650; } .row { display: flex; align-items: center; gap: 10px; }
+  .card-top { position: absolute; left: calc(18px + var(--l)); top: calc(18px + var(--t)); padding: 9px 13px 10px; width: 222px; } .card-top b { display: block; font-size: 25px; line-height: 1; font-weight: 800; } .card-top span { display: block; margin: 5px 0; } #g-tees { background: var(--edge); border: 1px solid var(--cream); border-radius: 3px; padding: 3px; }
+  #g-map { position: absolute; left: calc(18px + var(--l)); top: calc(148px + var(--t)); width: 190px; height: auto; max-height: calc(100vh - 230px); object-fit: contain; object-position: left top; border-radius: 4px; pointer-events: none !important; }
+  #g-say { position: absolute; left: 50%; top: 17%; transform: translateX(-50%); font-size: clamp(20px, 3.4vw, 32px); font-weight: 800; text-align: center; width: min(620px, 80vw); text-shadow: 0 2px 8px rgb(0 0 0 / .7), 0 0 2px #000; pointer-events: none !important; }
+  #g-play { position: absolute; right: calc(20px + var(--r)); bottom: calc(52px + var(--b)); width: 268px; padding: 13px 14px 14px; box-sizing: border-box; background: var(--board); border-radius: 6px; box-shadow: 0 5px 14px rgb(0 0 0 / .35); } #g-dist b { font-size: 27px; font-weight: 800; line-height: 1.05; } #g-wind { display: inline-block; }
+  #g-play .row { justify-content: space-between; margin: 9px 0; font-weight: 700; } #g-play .row button { width: 40px; height: 36px; font-size: 24px; line-height: 1; border: 1.5px solid var(--cream); border-radius: 4px; }
+  #g-meter { position: relative; height: 18px; background: var(--edge); border-radius: 3px; overflow: hidden; } #g-meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--blaze); } #g-meter u { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--cream); }
+  #g-swing { width: 100%; height: 50px; margin-top: 11px; border-radius: 4px; background: var(--blaze); color: #23170a; font-size: 18px; font-weight: 800 !important; touch-action: none; } #g-swing:active { filter: brightness(.88); }
+  #golf.flying #g-play, #golf.done #g-play, #golf:not(.done) #g-next { visibility: hidden; } #g-next { position: absolute; left: 50%; top: calc(17% + 84px); transform: translateX(-50%); display: flex; gap: 10px; white-space: nowrap; } #g-next button { height: 46px; padding: 0 20px; border-radius: 4px; background: var(--blaze); color: #23170a; } #g-next button + button { background: var(--board); color: var(--cream); }
+  .g-foot { position: absolute; left: calc(14px + var(--l)); bottom: calc(14px + var(--b)); } .g-foot button { padding: 8px 12px; background: var(--board); border-radius: 4px; }
+  #g-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; background: #f3ecd9; color: #1d2a22; padding: 18px 22px; border-radius: 4px; box-shadow: 0 12px 40px rgb(0 0 0 / .5); max-width: calc(100vw - 24px); max-height: 90vh; overflow: auto; box-sizing: border-box; } #g-card h2 { margin: 0 0 10px; font-size: 25px; font-weight: 800; } #g-card table { border-collapse: collapse; margin-bottom: 10px; font-variant-numeric: tabular-nums; } #g-card td, #g-card th { border: 1px solid #a9a184; padding: 3px 7px; text-align: center; min-width: 25px; } #g-card th { text-align: left; } #g-card .now { background: #f7d79a; } #g-card .sum { font-weight: 800; } #g-card button { padding: 9px 14px; background: var(--board); color: var(--cream); border-radius: 4px; }
+  .golfing #post, .golfing #who, .golfing #compass, .golfing #place, .golfing #help, .golfing #stick, .golfing #pad { display: none !important; }
   /* phones and tablets: a stick, three buttons, everything clear of the notch */
-  #stick, #pad { display: none; } button { -webkit-tap-highlight-color: transparent; }
-  html, body, .touch * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
-  .touch #stick { display: block; position: fixed; width: 120px; height: 120px; margin: -60px; border-radius: 50%; background: rgb(255 255 255 / .22); border: 2px solid rgb(255 255 255 / .55); box-sizing: border-box; opacity: .55; pointer-events: none; left: calc(84px + env(safe-area-inset-left)); top: calc(100% - 118px - env(safe-area-inset-bottom)); }
-  .touch #stick.on { opacity: 1; } .touch #stick.run { border-color: #fff; background: rgb(255 255 255 / .38); }
-  #knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: rgb(255 255 255 / .85); }
-  .touch #pad { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; position: fixed; right: calc(14px + env(safe-area-inset-right)); bottom: calc(44px + env(safe-area-inset-bottom)); }
-  #pad button { width: 66px; height: 66px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .7); background: rgb(20 38 76 / .55); color: #fff; font: 600 14px system-ui, sans-serif; touch-action: none; }
-  #pad button.held { background: rgb(20 38 76 / .9); } #down { display: none; } .flying #pad #down { display: block; order: 3; }
-  .touch #hint { display: none; } .touch .pick button { padding: 9px 12px; }
-  @media (max-width: 720px), (max-height: 500px) {
-    #hint { right: 12px; } #about { font-size: 10px; max-width: 34vw; padding: 4px 7px; } #credit { font-size: 9px; padding: 3px 6px; max-width: 100vw; box-sizing: border-box; }
-    #place { top: auto; bottom: calc(34px + env(safe-area-inset-bottom)); max-width: 46vw; text-align: center; font-size: 13px; }
+  #stick, #pad { display: none; }
+  .touch #stick { display: block; position: fixed; width: 120px; height: 120px; margin: -60px; border-radius: 50%; background: rgb(31 58 46 / .28); border: 2px solid rgb(244 236 216 / .7); box-sizing: border-box; opacity: .6; pointer-events: none; left: calc(84px + var(--l)); top: calc(100% - 128px - var(--b)); } .touch #stick.on { opacity: 1; } .touch #stick.run { border-color: var(--blaze); }
+  #knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: var(--cream); }
+  .touch #pad { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; position: fixed; right: calc(14px + var(--r)); bottom: calc(50px + var(--b)); } #pad button { width: 68px; height: 68px; border-radius: 50%; border: 2px solid var(--cream); background: rgb(31 58 46 / .82); font-weight: 700; touch-action: none; } #pad button.held { background: var(--wood); } #down { display: none; } .flying #pad #down { display: block; order: 3; }
+  .touch #help { display: none; }
+  @media (max-width: 820px), (max-height: 640px) {
+    #post { width: 210px; } #post::before { display: none; } #about { padding: 6px 10px 7px; width: max-content; max-width: 44vw; } #about b { font-size: 18px; } #about span { font-size: 11px; }
+    #places { display: block; pointer-events: auto; margin-top: 11px; height: 38px; padding: 0 14px; background: linear-gradient(178deg, var(--grain), var(--wood) 60%); font-weight: 700; border-radius: 3px; } #blades { display: none; } .post-open #blades { display: flex; gap: 6px; margin-top: 8px; } .post-open #post { z-index: 4; } .blade { height: 38px; }
+    #compass { display: none; } #kit { gap: 11px; top: calc(12px + var(--t)); } #post { top: calc(12px + var(--t)); left: calc(12px + var(--l)); } .pick button { padding: 0 9px; height: 38px; } .pick .word { display: none; } .pick svg { width: 22px; height: 22px; }
+    #place { font-size: 16px; padding: 5px 13px 6px; bottom: auto; top: calc(158px + var(--t)); max-width: 62vw; } .post-open #place { display: none; }
+    .card-top { left: calc(12px + var(--l)); top: calc(12px + var(--t)); padding: 7px 10px; width: 168px; } .card-top b { font-size: 20px; } .card-top span { font-size: 13px; margin: 3px 0; } #g-map { width: 96px; top: calc(134px + var(--t)); left: calc(12px + var(--l)); } #g-play { width: min(268px, 66vw); right: calc(12px + var(--r)); bottom: calc(92px + var(--b)); padding: 10px 12px 12px; } #g-say { top: 26%; font-size: 19px; width: 56vw; left: 60%; } .g-foot { bottom: calc(40px + var(--b)); gap: 7px; } .g-foot button { font-size: 13px; padding: 9px 10px; } #g-card { padding: 12px; } #g-card td, #g-card th { padding: 3px 4px; min-width: 18px; font-size: 12px; }
   }
-  #credit-open { display: none; font: inherit; color: inherit; background: none; border: 0; padding: 4px 6px; text-decoration: underline; }
-  @media (max-width: 720px), (max-height: 500px) { #credit-open { display: inline; } #credit:not(.open) #credit-more { display: none; } #credit { z-index: 2; } }
-  @media (max-width: 720px) and (orientation: portrait) { .hud#place { bottom: auto; top: calc(112px + env(safe-area-inset-top)); max-width: 80vw; } }
-  @media (max-height: 500px) { .touch #pad { flex-direction: row; } .flying #pad #down { order: 0; } .hud#place { bottom: calc(12px + env(safe-area-inset-bottom)); } .hud#who { top: calc(58px + env(safe-area-inset-top)); } }
-  .hud#season { top: calc(12px + env(safe-area-inset-top)); } .hud#who { top: calc(60px + env(safe-area-inset-top)); } .hud#season, .hud#who { right: calc(12px + env(safe-area-inset-right)); } .hud#about { top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); }
-  #credit { right: 0; bottom: 0; border-radius: 4px 0 0 0; font-size: 11px; pointer-events: auto; }
-  #credit a { color: inherit; }
+  @media (max-height: 500px) { .post-open #blades { display: grid; grid-template-columns: 210px 210px; width: 430px; } .blade { height: 30px; } #place { top: auto; bottom: calc(26px + var(--b)); max-width: 40vw; } .touch #pad { flex-direction: row; } .flying #pad #down { order: 0; } #g-map { display: none; } #g-play { bottom: calc(34px + var(--b)); } .g-foot { bottom: calc(12px + var(--b)); } #g-say { top: 9%; left: 52%; width: 34vw; } #g-card { max-height: 96vh; } #g-card h2 { font-size: 18px; margin-bottom: 5px; } #g-card table { margin-bottom: 5px; } #g-card p { margin: 5px 0; } }
 </style>
 </head>
 <body>
-<canvas id="view" tabindex="0"></canvas>
-<div id="place" class="hud"></div>
-<div id="hint" class="hud">Click, then move the mouse to look (or drag) · WASD to walk · Shift to run · Space to jump · <b>F to fly</b> (Space up, C down, scroll for speed) · <b>1</b> fall · <b>2</b> winter · <b>N</b> snowfall · <b>P</b> panther or football player</div>
+<canvas id="view" tabindex="0" aria-label="The campus"></canvas>
+<canvas id="compass" class="hud" aria-hidden="true"></canvas>
+<nav id="post" class="hud" aria-label="Places"><div id="about" class="sign"><b>Middlebury</b><span>Unofficial student project, not affiliated with Middlebury College</span></div><button id="places" aria-expanded="false" aria-controls="blades">Go to a place</button><div id="blades"></div></nav>
+<div id="kit" class="hud">
+  <div id="season" class="sign pick" role="group" aria-label="Season"><button data-season="winter" aria-pressed="true" title="Winter (2)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5M3.6 10.4L7 9.5 6 6M20.4 13.6l-3.4.9 1 3.5M20.4 10.4L17 9.5l1-3.5M3.6 13.6l3.4.9-1 3.5"/></svg><span class="word">Winter</span></button><button data-season="fall" aria-pressed="false" title="Fall (1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-6M12 15l-6 1 1-3-4-3 3-1-1-4 4 2 3-5 3 5 4-2-1 4 3 1-4 3 1 3z"/></svg><span class="word">Fall</span></button></div>
+  <div id="who" class="sign pick" role="group" aria-label="Character"><button data-as="panther" aria-pressed="true" title="Panther (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c-3 0-5.500 2.600-5.500 5 0 2 1.500 3 3 3 1 0 1.600-.5 2.500-.5s1.500.5 2.500.5c1.500 0 3-1 3-3 0-2.400-2.500-5-5.500-5z"/><circle cx="5" cy="11" r="1.900"/><circle cx="9" cy="6.500" r="2"/><circle cx="15" cy="6.500" r="2"/><circle cx="19" cy="11" r="1.900"/></svg><span class="word">Panther</span></button><button data-as="rider" aria-pressed="false" title="Football player on a scooter (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="19" r="2.300"/><circle cx="19" cy="19" r="2.300"/><path d="M7.300 19h7.200c0-2.500 1.700-4 3.600-4.300L15.500 4H12"/></svg><span class="word">Scooter</span></button></div>
+  <button id="snowfall">Let it snow</button>
+</div>
+<div id="place" class="hud sign"></div>
 <div id="stick"><i id="knob"></i></div>
 <div id="pad"><button id="fly">Fly</button><button id="down">Down</button><button id="up">Jump</button></div>
-<div id="who" class="hud pick"><button data-as="panther" aria-pressed="true">Panther</button><button data-as="rider" aria-pressed="false">Football player</button></div>
-<div id="season" class="hud pick"><button data-season="fall" aria-pressed="true">Fall</button><button data-season="winter" aria-pressed="false">Winter</button><button id="snowfall" hidden>Let it snow</button></div>
-<div id="about" class="hud">Unofficial student project · not affiliated with Middlebury College</div>
-<div id="credit" class="hud"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a><button id="credit-open" aria-expanded="false">More credits</button><span id="credit-more"></span></div>
-<div id="loading"><h1>Middlebury Campus Walk</h1><p>Unofficial student project. Not affiliated with Middlebury College.</p><div class="track"><div id="bar"></div></div><div id="status">Loading</div></div>
+<div id="help" class="hud drop"><div id="help-more" class="sign" hidden><dl><dt>Mouse</dt><dd>click, then move to look</dd><dt>W A S D</dt><dd>move</dd><dt>Shift</dt><dd>run, or full throttle</dd><dt>Space</dt><dd>jump</dd><dt>F</dt><dd>fly and land; Space up, C down, scroll for speed</dd><dt>G</dt><dd>play golf</dd><dt>P</dt><dd>panther or scooter</dd><dt>1, 2, N</dt><dd>fall, winter, snowfall</dd></dl></div><button data-drop="help-more" aria-expanded="false" aria-controls="help-more">Controls</button></div>
+<div id="golf" hidden></div>
+<div id="credit" class="hud drop"><div id="credit-more" class="sign" hidden><ul><li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a></li></ul></div><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a><button data-drop="credit-more" aria-expanded="false" aria-controls="credit-more">Sources</button></div>
+<div id="loading"><h1>Middlebury Campus Walk</h1><p>Unofficial student project, not affiliated with Middlebury College.</p><div class="track"><div id="bar"></div></div><div id="status">Loading</div></div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

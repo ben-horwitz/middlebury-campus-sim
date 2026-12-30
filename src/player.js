@@ -41,7 +41,7 @@ export function createPlayer({ camera, dom, heightAt, solids, bound, snow }) {
   }
 
   // ---- input
-  addEventListener('keydown', e => { if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys.add(e.code); if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) setFly(!st.fly); if (e.code === 'Space') jump(); });
+  addEventListener('keydown', e => { if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys.add(e.code); if (st.busy) return; if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) setFly(!st.fly); if (e.code === 'Space') jump(); });
   function jump() { if (st.ground && !st.fly) { st.vy = 5.4; st.ground = false; } }
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
@@ -150,6 +150,11 @@ export function createPlayer({ camera, dom, heightAt, solids, bound, snow }) {
   }
 
   return {
+    bound, stand(dt, x, z, yaw) { // hold still at a spot (golf.js runs its own camera)
+      pos.set(x, heightAt(x, z), z); st.yaw = yaw; st.speed = st.roll = 0; const depth = snow.depthAt(x, z); rig.visible = true; rig.position.set(x, pos.y + depth + 0.012, z); rig.rotation.set(0, yaw, 0); lastYaw = yaw;
+      const side = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0); st.camYaw -= side * dt * (keys.has('ShiftLeft') ? 0.12 : 0.6);
+      (st.who === 'rider' ? rider : cat).update(dt, { moved: 0, speed: 0, air: false, yaw, dyaw: 0, sink: 0, vy: 0, going: false });
+    },
     rig, pos, state: st, update, setFly, jump, become,
     go(x, z) { // to (x, z), or to the nearest open ground when something stands there
       pos.set(x, heightAt(x, z), z); solids.push(pos, R, TALL, STEP);

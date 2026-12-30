@@ -19,6 +19,8 @@ import { createTouch } from './touch.js';
 import { Q, TOUCH } from './quality.js';
 import { createPlayer } from './player.js';
 import { installDebug } from './debug.js';
+import { createSigns } from './signs.js';
+import { createGolf } from './golf.js';
 import { buildStructures, buildDecks } from './built.js';
 import { LANDMARKS, buildLandmarks } from './landmarks/index.js';
 import { toPts, inside, area } from './geom.js';
@@ -51,13 +53,13 @@ async function main() {
   const name = new URLSearchParams(location.search).get('data') || DEFAULT;
   bar(0.02, `Loading ${name}`);
   const optional = f => fetch(`data/${encodeURIComponent(name)}-${f}.json`).then(r => (r.ok ? r.json() : null)).catch(() => null);
-  const [data, style, horizon] = await Promise.all([load(name), optional('style'), optional('horizon')]);
+  const [data, style, horizon, card] = await Promise.all([load(name), optional('style'), optional('horizon'), optional('golf')]);
   if (style) { Object.assign(data, style.ground); data.areas.push(...style.paving || []); } readFields(data);
   for (const e of style?.shores || []) for (const w of data.areas) if (w.k === 'water') w.rings = w.rings.map((r, i) => i && inside([toPts(r)], ...e.at) ? e.ring : r); // islands redrawn from the aerial
   if (style) for (const b of data.buildings) { const { name: _, ...s } = style.buildings[b.id] || {}; b.style = s; if (s.towers) b.towers = s.towers; }
   const credits = [...(data.credits || []), ...(horizon?.credit ? [horizon.credit] : [])];
-  $('credit-more').textContent = credits.filter(c => !c.includes('OpenStreetMap')).map(c => ` · ${c}`).join(''); // the OSM credit is always in the HTML
-  $('credit-open').addEventListener('click', () => { const on = $('credit').classList.toggle('open'); $('credit-open').setAttribute('aria-expanded', String(on)); $('credit-open').textContent = on ? 'Close' : 'More credits'; });
+  for (const c of [...credits, 'Lettering: National Park typeface (SIL Open Font License)', 'Built on the Stanford Simulator campus toolkit and three.js (MIT)']) if (!c.includes('OpenStreetMap')) { const li = document.createElement('li'); li.textContent = c; $('credit-more').firstChild.append(li); } // the OSM credit is always in the HTML
+  for (const b of document.querySelectorAll('[data-drop]')) b.addEventListener('click', () => { const el = $(b.dataset.drop); el.hidden = !el.hidden; b.setAttribute('aria-expanded', String(!el.hidden)); });
   const slow = setTimeout(() => bar(0.6, 'Still building: big campuses take a while'), 12000);
 
   const renderer = new THREE.WebGLRenderer({ canvas, context: canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' }) }); // opaque: leaf edges use alpha for coverage only
@@ -100,6 +102,10 @@ async function main() {
   addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat && !e.ctrlKey && !e.metaKey) as(player.state.who === 'panther' ? 'rider' : 'panther'); });
   const query = new URLSearchParams(location.search), asked = query.get('season'); as(query.get('as') || 'panther'); choose(asked in SEASONS ? asked : 'winter');
 
+  const golf = createGolf({ data, card, scene, camera, dom: canvas, player, heightAt, solids: buildings.solids, trunks: pts, ground, snow, season: () => season, onChange: (on, was) => choose(on ? 'fall' : was) }); // the course opens in fall
+  const signs = createSigns({ places: style?.places, player, go: p => { if (p.go === 'golf') golf.start(); else { if (player.state.fly) player.setFly(false); player.go(...p.from); player.look(Math.atan2(-(p.at[0] - player.pos.x), -(p.at[1] - player.pos.z)), p.up ?? 0.04); player.state.yaw = player.state.camYaw; player.state.roll = 0; } canvas.focus(); } });
+  addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey) golf.on ? golf.stop() : golf.start(); });
+
   // spawn at the campus's start point (else the origin), or the nearest point to it outside every building (spiral search)
   const start = SPAWN[name] || { x: 0, z: 0, yaw: 0 };
   player.look(start.yaw, start.pitch); player.state.yaw = start.yaw;
@@ -131,7 +137,7 @@ async function main() {
   };
   let placeAt = 0;
   const place = t => {
-    if (t - placeAt < 250) return; placeAt = t;
+    if (golf.on || t - placeAt < 250) return; placeAt = t;
     const p = player.pos;
     $('place').textContent = (player.state.fly ? below() : ahead(p)) || named.find(a => inside(a.rings, p.x, p.z))?.name || '';
   };
@@ -144,7 +150,7 @@ async function main() {
 
   const focus = new THREE.Vector3(), aim = new THREE.Vector3();
   const frame = dt => {
-    U.uTime.value += dt; player.update(dt); touch.update();
+    U.uTime.value += dt; if (golf.on) golf.update(dt); else { player.update(dt); signs.update(performance.now()); } touch.update();
     const fc = window.toolkit?.freeCam; // debug: a free camera { pos: [x, y, z], at: [x, y, z] }
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     camera.updateMatrixWorld(); sky.update(camera.position);
@@ -157,7 +163,7 @@ async function main() {
     renderer.render(scene, camera);
   };
   const info = { name, buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats };
-  installDebug({ renderer, frame, player, heightAt, info, camera, records: buildings.records, solids: buildings.solids, trunks: pts, snow, choose, snowfall });
+  installDebug({ renderer, frame, player, heightAt, info, camera, records: buildings.records, solids: buildings.solids, trunks: pts, snow, choose, snowfall, golf });
   console.info('toolkit: built', info);
 
   // keep it smooth: if frames run long for a while, draw fewer pixels; if there is room, draw more
