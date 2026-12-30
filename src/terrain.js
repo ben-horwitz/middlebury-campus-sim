@@ -81,12 +81,23 @@ void main() {
   float wet = smoothstep(0.35, 0.65, texture2D(uWet, uv).r) * (1.0 - uWinter);
   if (wet > 0.0) { // the creek and ponds: brown-green water, small ripples, the sky and its dark banks reflected
     vec2 q = p + vec2(uTime * 0.12, uTime * 0.35); float far = 1.0 / (1.0 + dist * 0.02);
-    vec3 v = normalize(cameraPosition - vWorld), m = normalize(vec3((0.4 * vnoise(q * vec2(2.1, 1.3)) + 0.6 * vnoise(q * 6.3 + uTime * 0.5) + 0.8 * vnoise(q * vec2(19.0, 13.0)) - 0.9) * 0.15 * far, 1.0, (0.4 * vnoise(q * vec2(1.5, 2.3) + 40.0) + 0.6 * vnoise(q * 5.7 - uTime * 0.4) + 0.8 * vnoise(q * vec2(12.0, 21.0) + 9.0) - 0.9) * 0.15 * far));
-    vec3 r = reflect(-v, m); r.y = abs(r.y); float f = 0.03 + 0.97 * pow(1.0 - max(dot(m, v), 0.0), 5.0);
-    vec3 bed = shade(vec3(0.055, 0.060, 0.038), vec3(0.0, 1.0, 0.0), vWorld, 1.0), back = mix(vec3(0.10, 0.09, 0.05), skyColor(r), smoothstep(0.02, 0.30, r.y));
+    float fine = 1.0 - smoothstep(6.0, 40.0, dist); vec2 q2 = q * mat2(0.8, 0.6, -0.6, 0.8);                                             // long slow swells, small ripples only close by
+    vec3 v = normalize(cameraPosition - vWorld), m = normalize(vec3((vnoise(q * vec2(0.9, 0.35)) - 0.5) * 0.09 * far + (vnoise(q2 * vec2(3.4, 1.7) + uTime * 0.4) - 0.5) * 0.055 * far + (vnoise(q * vec2(13.0, 9.0)) - 0.5) * 0.03 * fine, 1.0,
+      (vnoise(q * vec2(0.5, 1.1) + 40.0) - 0.5) * 0.09 * far + (vnoise(q2 * vec2(1.9, 3.7) - uTime * 0.3) - 0.5) * 0.055 * far + (vnoise(q * vec2(8.0, 14.0) + 9.0) - 0.5) * 0.03 * fine));
+    vec3 r = reflect(-v, m); r.y = abs(r.y); float f = 0.05 + 0.95 * pow(1.0 - max(dot(m, v), 0.0), 3.6);
+    vec3 bed = shade(vec3(0.055, 0.060, 0.038), vec3(0.0, 1.0, 0.0), vWorld, 1.0), back = skyColor(r);
+    vec2 along = normalize(r.xz + 1e-5); float shore = 90.0; for (int i = 1; i <= 9; i++) { float t = float(i * i) * 1.1; if (texture2D(uWet, guv(p + along * t)).r < 0.4) { float s0 = float((i - 1) * (i - 1)) * 1.1; for (int k = 0; k < 4; k++) { float h = (s0 + t) * 0.5; if (texture2D(uWet, guv(p + along * h)).r < 0.4) t = h; else s0 = h; } shore = t; break; } } // how far off is the bank it mirrors?
+    vec2 bank = p + along * shore; float crown = 5.0 + 13.0 * vnoise(bank * 0.10) + 3.0 * vnoise(bank * 0.6), up = r.y / max(length(r.xz), 1e-3) * (shore + 4.0), hue = vnoise(bank * 0.13 + 31.0);
+    vec3 leaves = mix(mix(vec3(0.23, 0.065, 0.02), vec3(0.32, 0.19, 0.035), smoothstep(0.25, 0.5, hue)), vec3(0.07, 0.10, 0.03), smoothstep(0.5, 0.75, hue)) * (0.45 + 0.9 * vnoise(vec2(dot(bank, vec2(0.9, 0.7)), up) * 0.8)); // autumn crowns, by patches
+    back = mix(shade(leaves, vec3(0.0, 1.0, 0.0), bank.xyy * vec3(1.0, 0.0, 1.0) + vec3(0.0, vWorld.y + 12.0, 0.0), 1.0) * 0.55, back, smoothstep(crown - 1.5, crown + 1.5, up));
     vec2 grade = vec2(groundY(p + vec2(3.0, 0.0)) - groundY(p - vec2(3.0, 0.0)), groundY(p + vec2(0.0, 3.0)) - groundY(p - vec2(0.0, 3.0))) / 6.0; float steep = length(grade);
-    vec2 down = steep > 0.0 ? -grade / steep : vec2(1.0, 0.0), w = vec2(dot(p, vec2(-down.y, down.x)), dot(p, down) - uTime * 4.5);                // white water where the creek drops: the falls below Main Street
-    float fall = smoothstep(0.24, 0.52, steep) * smoothstep(0.34, 0.74, 0.55 * vnoise(w * vec2(1.6, 0.35)) + 0.45 * vnoise(w * vec2(4.7, 0.9)) + 0.22 * smoothstep(0.35, 0.8, steep));
+    vec2 down = steep > 0.0 ? -grade / steep : vec2(1.0, 0.0); float foam = 0.0;                                                 // white water where the creek drops: the falls below Main Street
+    if (steep > 0.12) for (int k = 0; k < 2; k++) { // foam smeared downhill and carried along, in two passes that take turns starting over
+      float ph = fract(uTime * 0.7 + float(k) * 0.5), w = 1.0 - abs(2.0 * ph - 1.0), g = 0.0; vec2 o = p - down * ph * 3.2 + float(k) * 17.0;
+      for (int i = 0; i < 4; i++) { vec2 z = o + down * (float(i) - 1.5) * 0.55; g += 0.6 * vnoise(z * 1.5) + 0.4 * vnoise(z * 4.6); }
+      foam += w * g * 0.25;
+    }
+    float fall = smoothstep(0.16, 0.42, steep) * smoothstep(0.30, 0.66, foam + 0.24 * smoothstep(0.3, 0.8, steep));
     vec3 water = mix(bed, back, f) + uSun * sunlight(vWorld, vec3(0.0, 1.0, 0.0)) * 0.6 * pow(max(dot(normalize(r), uSunDir), 0.0), 400.0);
     c = mix(c, mix(water, shade(vec3(0.60, 0.64, 0.65), vec3(0.0, 1.0, 0.0), vWorld, 1.0), fall), wet);
   }

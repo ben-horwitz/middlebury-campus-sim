@@ -51,6 +51,7 @@ async function main() {
   const optional = f => fetch(`data/${encodeURIComponent(name)}-${f}.json`).then(r => (r.ok ? r.json() : null)).catch(() => null);
   const [data, style, horizon] = await Promise.all([load(name), optional('style'), optional('horizon')]);
   if (style) { data.fields = style.fields; data.areas.push(...style.paving || []); }
+  for (const e of style?.shores || []) for (const w of data.areas) if (w.k === 'water') w.rings = w.rings.map((r, i) => i && inside([toPts(r)], ...e.at) ? e.ring : r); // islands redrawn from the aerial
   if (style) for (const b of data.buildings) { const { name: _, ...s } = style.buildings[b.id] || {}; b.style = s; if (s.towers) b.towers = s.towers; }
   const credits = [...(data.credits || []), ...(horizon?.credit ? [horizon.credit] : [])];
   $('credit-more').textContent = credits.filter(c => !c.includes('OpenStreetMap')).map(c => ` · ${c}`).join(''); // the OSM credit is always in the HTML
