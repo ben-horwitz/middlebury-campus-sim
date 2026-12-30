@@ -29,7 +29,7 @@ export const SPECIES = {
   g: { name: 'locust', H: 15, R: 5.2, base: 0.32, wide: dome(0.26, 0.5), rise: 0.6, n: [18, 64, 210], card: ['locust', 1.5], bark: '#5d5146', fall: ['#d8bc44', '#c3b54a', '#a9aa4a'] },
   c: { name: 'crabapple', H: 6, R: 3.1, base: 0.2, wide: dome(0.28, 0.45), rise: 0.35, n: [22, 70, 210], card: ['oval', 0.85], bark: '#655c55', fall: ['#a5462b', '#b8702e', '#8c5a34', '#98883a'] },
   t: { name: 'linden', H: 16, R: 5.0, base: 0.16, wide: t => Math.pow(Math.sin(Math.PI * Math.min(1, 0.3 + 0.7 * t)), 0.7), rise: 0.6, n: [26, 100, 330], card: ['oval', 1.5], bark: '#6a635a', fall: ['#bf9f3a', '#8f9a45', '#a6a040', '#c9ab45'] },
-  p: { name: 'white pine', H: 22, R: 4.6, base: 0.22, conifer: 'pine', wide: t => (0.62 + 0.38 * Math.sin(t * 19)) * Math.pow(1 - t, 0.55) + 0.1, droop: -0.18, whorls: 22, per: 6, card: ['pine', 1.5], bark: '#5d5148', green: ['#4d6a3e', '#577243', '#466238'] },
+  p: { name: 'white pine', H: 22, R: 4.6, base: 0.22, conifer: 'pine', wide: t => (0.86 + 0.14 * Math.sin(t * 23)) * Math.pow(1 - t, 0.5) * Math.min(1, 0.6 + t * 2) + 0.08, droop: -0.18, whorls: 22, per: 6, card: ['pine', 1.5], bark: '#5d5148', green: ['#4d6a3e', '#577243', '#466238'] },
   s: { name: 'spruce', H: 18, R: 3.7, base: 0.05, conifer: 'spruce', wide: t => 0.06 + 0.94 * Math.pow(1 - t, 0.9), droop: 0.32, whorls: 34, per: 7, card: ['spruce', 1.2], bark: '#5b5049', green: ['#38502f', '#3f5735', '#4b6350', '#334829'] },
   h: { name: 'cedar', H: 12, R: 2.4, base: 0.04, conifer: 'cedar', wide: t => 0.08 + 0.92 * Math.pow(1 - t, 0.65), droop: 0.12, whorls: 32, per: 7, card: ['cedar', 1.0], bark: '#6b5a4c', green: ['#47603a', '#3f5735', '#526a40'] },
   l: { name: 'larch', H: 18, R: 3.3, base: 0.1, conifer: 'larch', wide: t => 0.08 + 0.92 * Math.pow(1 - t, 0.85), droop: 0.08, whorls: 26, per: 6, card: ['pine', 1.1], bark: '#6a5b4c', fall: ['#cf9c34', '#c48b2a'] },
@@ -127,12 +127,16 @@ function conifer(s, seed) {
     const r = rng(seed), M = new Mesh(), y0 = H * s.base, n = Math.round(s.whorls / step), rad = y => H * 0.0125 * (1 - y / H * 0.93) + 0.01;
     for (let i = 0; i < 6; i++) M.limb([0, i ? H * i / 6 : -0.4, 0], [0, H * (i + 1) / 6 * 0.985, 0], rad(H * i / 6), rad(H * (i + 1) / 6), sides, col);
     for (let i = 0; i < n; i++) { const t = (i + r() * 0.5) / n, y = y0 + (H * 0.985 - y0) * t, a0 = r() * 6.3; for (let k = 0; k < per; k++) {
-      const a = a0 + (k + (r() - 0.5) * 0.7) / per * 6.283, L = R * s.wide(t) * (0.75 + r() * 0.4), drop = s.droop * (1 - t * 1.25) + (r() - 0.5) * 0.12, dir = norm([Math.cos(a), -drop, Math.sin(a)]), side = norm(cross(dir, [0, 1, 0])), up = cross(side, dir), foot = [0, y, 0]; if (up[1] < 0) up.forEach((v, q) => { up[q] = -v; });
+      const a = a0 + (k + (r() - 0.5) * 0.7) / per * 6.283, L = R * s.wide(t) * (pine ? 0.45 + r() * 0.75 : 0.75 + r() * 0.4), drop = s.droop * (1 - t * 1.25) + (r() - 0.5) * 0.12, dir = norm([Math.cos(a), -drop, Math.sin(a)]), side = norm(cross(dir, [0, 1, 0])), up = cross(side, dir), foot = [0, y, 0]; if (up[1] < 0) up.forEach((v, q) => { up[q] = -v; });
       const tip = foot.map((v, q) => v + dir[q] * L), leaf = e => [e, r(), CARD[s.card[0]]];
       if (twigs && L > 0.6) M.limb(foot, lerp(foot, tip, 0.85), Math.min(0.05, L * 0.013), 0.008, 3, col);
       const nrm = q => norm([dir[0] * 0.55 + up[0] * 0.7 + side[0] * q, 0.75, dir[2] * 0.55 + up[2] * 0.7 + side[2] * q]);
       if (pine && L > 1.4) { // tufts carried on the outer half of long bare limbs, tips turned up
         for (let j = 0; j < (twigs ? 4 : 2); j++) { const f = lerp(foot, tip, 0.34 + 0.18 * j * (twigs ? 1 : 1.7)), b = (j % 2 ? 0.7 : -0.7) * (0.6 + r() * 0.5), d2 = norm(dir.map((v, q) => v + side[q] * b + (q === 1 ? 0.28 : 0))), w = s.card[1] * 1.15 * fat; M.card(f, d2, norm(cross(d2, [0, 1, 0]).map((v, q) => v + (q === 1 ? (r() - 0.5) * 1.1 : 0))), w * 1.25, w, nrm(b), leaf(0.45 + 0.15 * j)); }
+      } else if (twigs && L > 0.9) { // a flat bough, with smaller sprays hanging off both sides of it
+        const roll = (r() - 0.5) * 0.5, sd = norm(side.map((v, q) => v * Math.cos(roll) + up[q] * Math.sin(roll))); M.card(foot.map((v, q) => v + dir[q] * L * 0.08), dir, sd, L * 0.98, L * 0.52, nrm(0), leaf(0.6));
+        for (let j = 0; j < 5; j++) { const f = 0.22 + j * 0.16, h = j % 2 ? 1 : -1, d2 = norm(dir.map((v, q) => v * 0.9 + side[q] * h * (0.55 + r() * 0.5) + (q === 1 ? -0.1 - r() * 0.38 : 0))), tilt = (r() - 0.5) * 1.7, across = norm(cross(d2, [0, 1, 0])), over = cross(across, d2), w = L * (0.62 - 0.32 * f) * (0.85 + r() * 0.3);
+          M.card(lerp(foot, tip, f), d2, norm(across.map((v, q) => v * Math.cos(tilt) + over[q] * Math.sin(tilt))), w, w * 0.62, nrm(h * 0.7), leaf(0.5 + 0.1 * j)); }
       } else for (const b of twigs ? [-0.75, 0.1, 0.8] : [-0.6, 0.6]) { const sd = norm(side.map((v, q) => v * Math.cos(b) + up[q] * Math.sin(b))); M.card(foot.map((v, q) => v + dir[q] * L * 0.06), dir, sd, L * 1.05, Math.max(0.6, L * 0.85) * fat, nrm(b), leaf(0.75)); }
     } }
     for (let k = 0; k < 2; k++) M.card([0, H * 0.9, 0], [0, 1, 0], [Math.cos(k * 1.57), 0, Math.sin(k * 1.57)], H * 0.12, H * 0.055, [0, 1, 0], [0.8, r(), CARD[s.card[0]]]);

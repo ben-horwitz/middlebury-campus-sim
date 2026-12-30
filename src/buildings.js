@@ -216,7 +216,7 @@ function outlines(list, base) { // the ground plan of a hand-composed building
     return [p.a[1] - p.a[0] < 359 ? [...arc, p.c] : arc];
   });
 }
-const KIND = { stone: 1.3, brick: 1.4, clapboard: 1.2, smooth: 1, glass: 0.8, zinc: 2, metal: 2.6 };
+const KIND = { stone: 1.3, brick: 1.4, clapboard: 1.2, smooth: 1, glass: 0.8, zinc: 2, metal: 1.05 };
 const windows = w => { const s = [w.fh || 3.3, w.w, w.bay, 0]; s.win = [w.h, w.sill ?? 0.8, (w.type || 0) + 10 * (w.gtype || 0) + (w.pairs ? 100 : 0), w.lift || 0, w.gh || 0, w.gsill || 0]; return s; };
 function parts(B, list, base, own, ownKind, foot, same) {
   for (const p of list) {
@@ -394,7 +394,7 @@ function buildingMaterial() {
         if (kind > 0.5) {
           float fw = max(fwidth(u), fwidth(h)) + 1e-4, detail = 1.0 - smoothstep(0.12, 0.5, fw);
           col *= 0.86 + 0.26 * fbm(wall * vec2(0.55, 0.3)) - 0.10 * smoothstep(0.55, 0.8, vnoise(vec2(wall.x * 1.7, wall.y * 0.16)));   // weather and rain streaks
-          if (kind > 2.3) { float f = fwidth(u), q = fract(u / 0.46) * 0.46; col *= 1.0 - 0.34 * (1.0 - smoothstep(0.03, 0.03 + f * 1.5, q)) * (1.0 - smoothstep(0.10, 0.28, f)); } // standing seams
+          if (abs(kind - 1.05) < 0.02) { float f = fwidth(u), q = fract(u / 0.46) * 0.46; col *= 1.0 - 0.34 * (1.0 - smoothstep(0.03, 0.03 + f * 1.5, q)) * (1.0 - smoothstep(0.10, 0.28, f)); } // standing seams
           ao = mix(0.62, 1.0, smoothstep(-0.2, 2.6, h)) * mix(0.72, 1.0, smoothstep(0.0, 0.7, abs(top - h)));                          // darker at the foot and under the eave
           if (kind < 0.9) { // glass wall: panes between thin mullions
             vec2 e = min(vec2(fract(u / 1.5), fract(h / 1.8)), 1.0 - vec2(fract(u / 1.5), fract(h / 1.8))) * vec2(1.5, 1.8);

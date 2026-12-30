@@ -84,7 +84,11 @@ void main() {
     vec3 v = normalize(cameraPosition - vWorld), m = normalize(vec3((0.4 * vnoise(q * vec2(2.1, 1.3)) + 0.6 * vnoise(q * 6.3 + uTime * 0.5) + 0.8 * vnoise(q * vec2(19.0, 13.0)) - 0.9) * 0.15 * far, 1.0, (0.4 * vnoise(q * vec2(1.5, 2.3) + 40.0) + 0.6 * vnoise(q * 5.7 - uTime * 0.4) + 0.8 * vnoise(q * vec2(12.0, 21.0) + 9.0) - 0.9) * 0.15 * far));
     vec3 r = reflect(-v, m); r.y = abs(r.y); float f = 0.03 + 0.97 * pow(1.0 - max(dot(m, v), 0.0), 5.0);
     vec3 bed = shade(vec3(0.055, 0.060, 0.038), vec3(0.0, 1.0, 0.0), vWorld, 1.0), back = mix(vec3(0.10, 0.09, 0.05), skyColor(r), smoothstep(0.02, 0.30, r.y));
-    c = mix(c, mix(bed, back, f) + uSun * sunlight(vWorld, vec3(0.0, 1.0, 0.0)) * 0.6 * pow(max(dot(normalize(r), uSunDir), 0.0), 400.0), wet);
+    vec2 grade = vec2(groundY(p + vec2(3.0, 0.0)) - groundY(p - vec2(3.0, 0.0)), groundY(p + vec2(0.0, 3.0)) - groundY(p - vec2(0.0, 3.0))) / 6.0; float steep = length(grade);
+    vec2 down = steep > 0.0 ? -grade / steep : vec2(1.0, 0.0), w = vec2(dot(p, vec2(-down.y, down.x)), dot(p, down) - uTime * 4.5);                // white water where the creek drops: the falls below Main Street
+    float fall = smoothstep(0.24, 0.52, steep) * smoothstep(0.34, 0.74, 0.55 * vnoise(w * vec2(1.6, 0.35)) + 0.45 * vnoise(w * vec2(4.7, 0.9)) + 0.22 * smoothstep(0.35, 0.8, steep));
+    vec3 water = mix(bed, back, f) + uSun * sunlight(vWorld, vec3(0.0, 1.0, 0.0)) * 0.6 * pow(max(dot(normalize(r), uSunDir), 0.0), 400.0);
+    c = mix(c, mix(water, shade(vec3(0.60, 0.64, 0.65), vec3(0.0, 1.0, 0.0), vWorld, 1.0), fall), wet);
   }
   if (uWinter > 0.5) { // a few crystals catch the sun
     vec2 s = floor(p * 42.0); vec3 v = normalize(cameraPosition - vWorld), q = fract(sin(vec3(dot(s, vec2(12.9, 78.2)), dot(s, vec2(39.3, 11.1)), dot(s, vec2(73.1, 52.2)))) * 43758.5) - 0.5;
