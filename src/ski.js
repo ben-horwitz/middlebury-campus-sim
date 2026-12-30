@@ -1,5 +1,6 @@
-// ski.js: skiing at the Snow Bowl. It is a place of its own, a dozen miles from campus with no road between: you pick a
-// lift and a run on the trail map, ride the chair up and ski down. No clock and no score.
+// ski.js: the Snow Bowl, open to roam like the campus. It is a place of its own, a dozen miles away with no road between:
+// you arrive on skis at the foot of the lifts and go where you like. Ski up to a lift and get on, get off at the top, go
+// down any trail or through the woods, climb back up, fly, change character, let it snow. The map takes you anywhere.
 //
 // The mountain is data/<name>-bowl.json (tools/bake_bowl.py): USGS laser-scanned ground and trees, OpenStreetMap's lifts
 // and trails. It is its own scene, loaded the first time you go and drawn instead of the campus.
@@ -112,7 +113,7 @@ function house(r, F, solids) { // a gabled building on the footprint's best rect
   const gable = new THREE.Shape(); gable.moveTo(-W / 2, 0); gable.lineTo(W / 2, 0); gable.lineTo(0, rise); o.push(paint(new THREE.ExtrudeGeometry(gable, { depth: L, bevelEnabled: false }).translate(0, 0, -L / 2).rotateY(Math.PI / 2).translate(0, top, 0), '#7a5a40'));
   for (const e of [-1, 1]) o.push(paint(new THREE.BoxGeometry(L + 1, 0.35, Math.hypot(W / 2, rise) + 0.7).rotateX(e * Math.atan2(rise, W / 2)).translate(0, top + rise / 2 + 0.12, e * (W / 4 + 0.15)), '#e9edf2'));
   if (best.a > 60) for (const e of [-1, 1]) for (let i = 0, k = Math.floor(L / 3); i < k; i++) o.push(block(1.5, 1.4, 0.08, (i + 0.5) * L / k - L / 2, top - 2.1, e * (W / 2 + 0.03), '#33414c'));
-  solids.push({ x, z, c: Math.cos(turn), s: Math.sin(turn), L: L / 2, W: W / 2 }); return join(o).rotateY(turn).translate(x, y, z);
+  solids.push({ x, z, top: y + top + rise, c: Math.cos(turn), s: Math.sin(turn), L: L / 2, W: W / 2 }); return join(o).rotateY(turn).translate(x, y, z);
 }
 
 // the panther's snowboard, in its own scale: waisted, both ends turned up, lying along z under four paws
@@ -123,13 +124,35 @@ function boardShape() {
   return join([o.translate(0, 0, 0.03), ...[-0.33, 0.40].map(z => paint(new THREE.BoxGeometry(0.27, 0.01, 0.15).translate(0, 0.000, z), '#2a2d31'))]);
 }
 
-export async function createSki({ name, renderer, camera, player, onLeave }) {
+// trail and lift names on boards, each beside the start of its run, facing whoever comes along
+function buildSigns(list, F, solids) {
+  const W = 512, H = 64, cv = document.createElement('canvas'); cv.width = W; cv.height = 2048; const c = cv.getContext('2d'), wood = [], faces = [];
+  list.forEach((t, i) => {
+    const y0 = i * H, x = t.x - Math.sin(t.yaw + Math.PI / 2) * t.off, z = t.z - Math.cos(t.yaw + Math.PI / 2) * t.off, y = F.heightAt(x, z); c.fillStyle = t.d ? '#1f3a2e' : '#7c2018'; c.fillRect(0, y0, W, H); c.strokeStyle = '#f4ecd8'; c.lineWidth = 3; c.strokeRect(5, y0 + 5, W - 10, H - 10);
+    let left = 24; if (t.d) { const m = y0 + H / 2; c.fillStyle = '#f4ecd8'; c.fillRect(16, y0 + 12, 40, 40); c.fillStyle = LEVEL[t.d][1]; c.beginPath(); if (/novice|easy/.test(t.d)) c.arc(36, m, 15, 0, 7); else if (t.d === 'intermediate') c.rect(22, m - 14, 28, 28); else { c.moveTo(36, m - 18); c.lineTo(54, m); c.lineTo(36, m + 18); c.lineTo(18, m); } c.fill(); left = 72; }
+    c.fillStyle = '#f4ecd8'; c.textBaseline = 'middle'; let px = 40; do c.font = `750 ${px}px "National Park", system-ui, sans-serif`; while (c.measureText(t.n).width > W - left - 20 && (px -= 2) > 16); c.fillText(t.n, left, y0 + H / 2 + 2);
+    const M = new THREE.Matrix4().makeRotationY(t.yaw).setPosition(x, y, z); // the board's face looks back up the trail (+z)
+    for (const e of [-0.95, 0.95]) wood.push(paint(new THREE.CylinderGeometry(0.055, 0.055, 3, 8).translate(e, 1.05, 0), '#6d4a2e').applyMatrix4(M)); wood.push(paint(new THREE.BoxGeometry(2.5, 0.36, 0.07).translate(0, 2.2, 0.06), '#1f3a2e').applyMatrix4(M), paint(new THREE.BoxGeometry(2.6, 0.07, 0.2).translate(0, 2.43, 0.06), '#e9edf2').applyMatrix4(M));
+    for (const back of [0, 1]) { const g = new THREE.PlaneGeometry(2.5, 0.3125).toNonIndexed(), q = g.attributes.uv; for (let k = 0; k < q.count; k++) q.setY(k, 1 - (i + 1 - q.getY(k)) * H / 2048); faces.push(paint(g.rotateY(back * Math.PI).translate(0, 2.2, back ? 0.02 : 0.10), '#ffffff').applyMatrix4(M)); }
+    solids.push([x, z, 0.35]);
+  });
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const m = solidMaterial(0); m.uniforms.uSign = { value: map }; m.vertexShader = m.vertexShader.replace('void main() {', 'varying vec2 vSign; void main() { vSign = uv;'); m.fragmentShader = `uniform sampler2D uSign; varying vec2 vSign;\n${m.fragmentShader}`.replace('shade(vCol,', 'shade(texture2D(uSign, vSign).rgb,');
+  const group = new THREE.Group(); group.add(new THREE.Mesh(join(wood), solidMaterial(0)), new THREE.Mesh(mergeGeometries(faces), m)); return group;
+}
+
+export async function createSki({ name, renderer, camera, player, snow, onLeave }) {
   const res = await fetch(`data/${name}-bowl.json`); if (!res.ok) throw new Error('no mountain'); const D = await res.json(), F = makeGround(D.terrain), $ = id => document.getElementById(id);
   let plain = null; const heightAt = (x, z) => plain === null ? F.heightAt(x, z) : z * plain, slope = (x, z) => plain === null ? F.slope(x, z) : [0, plain]; // plain: the test bench's even slope
   const open = new THREE.DataTexture(Uint8Array.from(D.open, c => c * 28), 380, 380, THREE.RedFormat); open.magFilter = open.minFilter = THREE.LinearFilter; open.unpackAlignment = 1; open.needsUpdate = true;
   const scene = new THREE.Scene(), ground = buildGround(F, open), sky = buildSky(), far = buildHorizon(D.horizon, [F.x0, F.z0, F.x0 + F.W, F.z0 + F.W]), solids = [], inside = (x, z) => Math.abs(x) < 1130 && Math.abs(z) < 1130;
   const pts = []; for (let i = 0; i < D.sp.length; i++) pts.push([D.trees[i * 3], D.trees[i * 3 + 1], D.trees[i * 3 + 2], D.sp[i]]); const trees = buildTrees(pts, heightAt, renderer);
   const lifts = D.lifts.map(l => makeLift(l, F, solids)), mat = solidMaterial(0), built = join([...lifts.map(l => l.geo), ...D.houses.filter(h => inside(h.r[0], h.r[1])).map(h => house(h.r, F, solids))]); const still = new THREE.Mesh(built, mat);
+  const heading = (p, i, j) => Math.atan2(-(p[j * 2] - p[i * 2]), -(p[j * 2 + 1] - p[i * 2 + 1])), named = D.runs.filter(r => r.n);
+  const way = [...D.runs, ...D.routes].map(r => { const o = []; for (let i = 2; i < r.p.length; i += 2) { const [a, b, c, e] = r.p.slice(i - 2, i + 2), k = Math.max(1, Math.round(Math.hypot(c - a, e - b) / 3)); for (let j = 0; j <= k; j++) o.push([a + (c - a) * j / k, b + (e - b) * j / k]); } return o; }).flat(), posted = [];
+  const beside = t => { // off to one side of its trail, clear of every trail, tree, tower and other sign
+    let best = null; for (const on of [2, 8, 14]) for (const off of [6, -6, 8, -8, 10, -10, 13, -13]) { const x = t.x - Math.sin(t.yaw) * on - Math.sin(t.yaw + Math.PI / 2) * off, z = t.z - Math.cos(t.yaw) * on - Math.cos(t.yaw + Math.PI / 2) * off, gap = (l, m) => l.reduce((d, q) => Math.min(d, Math.hypot(q[0] - x, q[1] - z)), 99) / m, room = Math.min(1, gap(way, 5), gap(pts, 2.2), gap(posted, 5), gap(solids.filter(Array.isArray), 3.5)); if (!best || room > best.room + 0.01) best = { ...t, x, z, off: 0, room }; }
+    posted.push([best.x, best.z]); return best; };
+  const signs = buildSigns([...lifts.map(l => ({ n: l.n, x: l.p[0] - l.dir[0] * 5, z: l.p[1] - l.dir[1] * 5, yaw: Math.atan2(-l.dir[0], -l.dir[1]), off: l.chairs ? -5.5 : -2.6 })), ...named.map(r => beside({ n: r.n, d: r.d, x: r.p[0], z: r.p[1], yaw: heading(r.p, 0, Math.min(2, r.p.length / 2 - 1)) }))], F, solids);
   const chairs = lifts.map(l => { if (!l.chairs) return null; const m = new THREE.InstancedMesh(chairShape(l.seats), mat, l.chairs * 2); m.frustumCulled = false; return m; });
   const cells = new Map(), put = (x, z, r) => { const k = `${Math.floor(x / 8)},${Math.floor(z / 8)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push([x, z, r]); }; for (const [x, z, h] of pts) put(x, z, Math.min(0.5, 0.08 + h * 0.015)); for (const s of solids) if (Array.isArray(s)) put(...s); const boxes = solids.filter(s => !Array.isArray(s));
 
@@ -141,46 +164,51 @@ export async function createSki({ name, renderer, camera, player, onLeave }) {
     fragmentShader: `${LIGHT} varying vec3 vWorld; void main() { gl_FragColor = vec4(vec3(0.36, 0.44, 0.56), 0.42 * (1.0 - smoothstep(30.0, 130.0, distance(vWorld, cameraPosition)))); }` })); trail.frustumCulled = false; tg.boundingSphere = new THREE.Sphere(V(0, 0, 0), 5000);
   const SPRAY = 160, sp = new Float32Array(SPRAY * 3).fill(-9999), sv = new Float32Array(SPRAY * 4), sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3).setUsage(THREE.DynamicDrawUsage));
   const spray = new THREE.Points(sg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U }, vertexShader: 'void main() { vec4 v = viewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = clamp(210.0 / -v.z, 1.0, 60.0); }', fragmentShader: 'void main() { float r = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.95, 0.97, 1.0), 0.32 * smoothstep(0.5, 0.1, r)); }' })); spray.frustumCulled = false; sg.boundingSphere = new THREE.Sphere(V(0, 0, 0), 5000); let sprayAt = 0;
-  scene.add(sky.mesh, ground.group, far, trees.group, still, ...chairs.filter(Boolean), rig, trail, spray);
+  scene.add(sky.mesh, ground.group, far, trees.group, still, ...chairs.filter(Boolean), rig, trail, spray, signs);
   const shadows = createShadows({ renderer, scene, player: rig, onPass: trees.forShadow, hide: [sky.mesh, ground.group, far, trail, spray] });
 
-  // ---- the board: a trail map seen from the lodge, summit at the top
-  const box = $('ski'); box.innerHTML = `<div id="s-board" class="sign" role="dialog" aria-label="Snow Bowl trail map"><div class="s-head"><b>Snow Bowl</b><button data-s="home">Back to campus</button></div><div class="s-body"><div id="s-map"></div><div id="s-pick"><h3>Pick a lift</h3><div id="s-lifts"></div><div id="s-second" hidden><h3>Pick a run down</h3><div id="s-runs"></div></div></div></div></div>
-    <div id="s-hud" class="sign"><span id="s-name"></span><span id="s-speed"></span></div><p id="s-say" role="status"></p>
-    <div id="s-foot"><button data-s="map">Trail map</button><button data-s="skip">Skip to the top</button><button data-s="again">Get me back on the trail</button></div><div id="s-pad"><button data-hold="brake">Slow</button><button data-hold="jump">Jump</button></div>`;
+  // ---- the map, seen from the lodge with the summit at the top: tap it, or a name, to go there
+  const box = $('ski'); box.innerHTML = `<div id="s-board" class="sign" role="dialog" aria-label="Snow Bowl trail map"><div class="s-head"><b>Snow Bowl</b><div class="row"><button data-s="home">Back to campus</button><button data-s="close">Close</button></div></div><div class="s-body"><div id="s-map"></div><div id="s-pick"><p>Tap the map or a name to go there.</p><h3>Lifts</h3><div id="s-lifts"></div><h3>Trails</h3><div id="s-runs"></div></div></div></div>
+    <div id="s-hud" class="sign"><span id="s-name"></span><span id="s-speed"></span></div><p id="s-say" role="status"></p><button id="s-ride" data-s="board" hidden></button>
+    <div id="s-foot"><button data-s="map">Trail map</button><button data-s="skip">Skip to the top</button><button data-s="again">Nearest trail</button><button data-s="home">Campus</button></div><div id="s-pad"><button data-s="fly" id="s-fly">Fly</button><button data-hold="brake">Slow</button><button data-hold="jump">Jump</button></div>`;
   const all = [...D.lifts.flatMap(l => l.p), ...D.runs.flatMap(r => r.p)], X = all.filter((_, i) => i % 2 === 0), Z = all.filter((_, i) => i % 2), x0 = Math.min(...X) - 40, x1 = Math.max(...X) + 40, z0 = Math.min(...Z) - 40, z1 = Math.max(...Z) + 40;
   const line = p => { let s = ''; for (let i = 0; i < p.length; i += 2) s += `${i ? 'L' : 'M'}${(x1 - p[i]).toFixed(0)} ${(z1 - p[i + 1]).toFixed(0)}`; return s; };
-  $('s-map').innerHTML = `<svg viewBox="0 0 ${(x1 - x0).toFixed(0)} ${(z1 - z0).toFixed(0)}" role="img" aria-label="Trails and lifts"><rect width="100%" height="100%" fill="#dfe8ea"/>${D.runs.map((r, i) => `<path d="${line(r.p)}" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round"/>`).join('')}${D.runs.map((r, i) => `<path data-run="${i}" d="${line(r.p)}" fill="none" stroke="${LEVEL[r.d][1]}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${r.d === 'glade' ? '4 18' : 'none'}"/>`).join('')}<path id="s-way" fill="none" stroke="#f0a63c" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>${D.lifts.map((l, i) => `<path data-lift="${i}" d="${line(l.p)}" fill="none" stroke="#c23a2b" stroke-width="7"/>`).join('')}</svg>`;
+  $('s-map').innerHTML = `<svg viewBox="0 0 ${(x1 - x0).toFixed(0)} ${(z1 - z0).toFixed(0)}" role="img" aria-label="Trails and lifts"><rect width="100%" height="100%" fill="#dfe8ea"/>${D.runs.map((r, i) => `<path d="${line(r.p)}" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round"/>`).join('')}${D.runs.map((r, i) => `<path data-run="${i}" d="${line(r.p)}" fill="none" stroke="${LEVEL[r.d][1]}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${r.d === 'glade' ? '4 18' : 'none'}"/>`).join('')}<path id="s-way" fill="none" stroke="#f0a63c" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>${D.lifts.map((l, i) => `<path data-lift="${i}" d="${line(l.p)}" fill="none" stroke="#c23a2b" stroke-width="7"/>`).join('')}<circle id="s-me" r="26" fill="#f0a63c" stroke="#14271f" stroke-width="8"/></svg>`;
   $('s-lifts').innerHTML = lifts.map((l, i) => `<button data-lift="${i}"><b>${l.n}</b><i>${Math.round((l.at(l.len).y - l.at(0).y) * 3.281 / 10) * 10} ft up</i></button>`).join('');
-  let lift = -1, route = null, mode = 'board', back = 'board';
-  const EASE = ['novice', 'easy', 'intermediate', 'advanced', 'glade'];
-  function pickLift(i) {
-    lift = i; for (const b of $('s-lifts').children) b.setAttribute('aria-pressed', String(+b.dataset.lift === i)); $('s-second').hidden = false; $('s-way').setAttribute('d', '');
-    const list = D.routes.map((r, k) => ({ ...r, k, ...{ n: D.runs[r.run].n, d: D.runs[r.run].d } })).filter(r => r.lift === i).sort((a, b) => EASE.indexOf(a.d) - EASE.indexOf(b.d) || a.pre - b.pre);
-    requestAnimationFrame(() => $('s-second').scrollIntoView({ block: 'nearest' }));
-    $('s-runs').innerHTML = list.map(r => `<button data-route="${r.k}" title="${LEVEL[r.d][0]}">${mark(r.d)}<b>${r.n}</b><i>${(r.len / 1609).toFixed(1)} mi</i></button>`).join('');
-  }
-  const showWay = k => $('s-way').setAttribute('d', k === undefined ? '' : line(D.routes[k].p));
-  box.addEventListener('pointerover', e => { const b = e.target.closest('[data-route]'); if (b) showWay(+b.dataset.route); });
+  const EASE = ['novice', 'easy', 'intermediate', 'advanced', 'glade'], long = p => { let d = 0; for (let i = 2; i < p.length; i += 2) d += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return d; };
+  $('s-runs').innerHTML = [...named].sort((a, b) => EASE.indexOf(a.d) - EASE.indexOf(b.d) || a.n.localeCompare(b.n)).map(r => `<button data-run="${D.runs.indexOf(r)}" title="${LEVEL[r.d][0]}">${mark(r.d)}<b>${r.n}</b><i>${Math.round(long(r.p) * 3.281 / 50) * 50} ft</i></button>`).join('');
+  const showWay = k => $('s-way').setAttribute('d', k === undefined ? '' : line(D.runs[k].p));
+  box.addEventListener('pointerover', e => { const b = e.target.closest('button[data-run]'); showWay(b ? +b.dataset.run : undefined); });
+  // every trail as points 4 m apart, to know which one you are on
+  const near = new Map(), key = (x, z) => `${Math.floor(x / 30)},${Math.floor(z / 30)}`;
+  D.runs.forEach((r, n) => { for (let i = 2; i < r.p.length; i += 2) { const [ax, az, bx, bz] = r.p.slice(i - 2, i + 2), k = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 4)); for (let j = 0; j < k; j++) { const x = ax + (bx - ax) * j / k, z = az + (bz - az) * j / k, c = key(x, z); if (!near.has(c)) near.set(c, []); near.get(c).push([x, z, n, Math.atan2(-(bx - ax), -(bz - az))]); } } });
+  const trailAt = (x, z, reach = 1) => { let best = null, d = reach * 30; const i = Math.floor(x / 30), j = Math.floor(z / 30); for (let a = -reach; a <= reach; a++) for (let b = -reach; b <= reach; b++) for (const t of near.get(`${i + a},${j + b}`) || []) { const e = Math.hypot(t[0] - x, t[1] - z) + (D.runs[t[2]].n ? 0 : 6); if (e < d) { d = e; best = t; } } return best && { d, x: best[0], z: best[1], run: D.runs[best[2]], yaw: best[3] }; };
 
   // ---- riding and skiing
   const pos = V(0, 0, 0), vel = V(0, 0, 0), cam = V(0, 0, 0), aim = V(0, 0, 0), nor = V(0, 1, 0), want = V(0, 0, 0), fwd = V(0, 0, 0), side = V(0, 0, 0), basis = new THREE.Matrix4(), q = new THREE.Quaternion();
-  let yaw = 0, dyaw = 0, s = 0, clock = 0, air = false, near = 0, fall = 0, W = [], tuck = false, lean = 0, edge = 0, brake = 0, push = 0, ti = 0, lastT = null, rowT = null, sayT = 0, moved = 0; const keys = new Set(), hold = { brake: false, jump: false };
+  let yaw = 0, dyaw = 0, s = 0, clock = 0, air = false, fall = 0, float = false, look = 0, lookP = 0, lastYaw = 0, lastPitch = 0, idle = 9, open_ = false, lift = -1, foot = -1, mode = 'ski', placeT = 0, tuck = false, lean = 0, edge = 0, brake = 0, push = 0, ti = 0, lastT = null, rowT = null, sayT = 0, moved = 0; const keys = new Set(), hold = { brake: false, jump: false }, st = player.state;
   const say = (t, sec = 4) => { $('s-say').textContent = t; sayT = sec; }, touch = () => document.body.classList.contains('touch');
-  const setMode = m => { mode = m; box.className = m; player.state.stick.x = player.state.stick.y = 0; if (m === 'board') document.exitPointerLock?.(); };
-  const steerSay = () => touch() ? 'Push the stick left and right to turn. Hold Slow to brake.' : 'Left and right to turn, down to slow, up to tuck.';
-  function ride(k) {
-    route = D.routes[k]; lift = route.lift; W = []; for (let i = 0; i < route.p.length; i += 2) W.push([route.p[i], route.p[i + 1]]); s = 0; near = 0; fall = 0; vel.set(0, 0, 0); air = false; lastT = rowT = null; tp.fill(0); tg.attributes.position.needsUpdate = true;
-    const r = D.runs[route.run]; $('s-name').innerHTML = `${mark(r.d)}${r.n}`; $('s-speed').textContent = lifts[lift].n; player.look(Math.atan2(-lifts[lift].dir[0], -lifts[lift].dir[1]), 0); setMode('ride'); say(`Riding ${lifts[lift].n} up to ${r.n}.`); snap = true; shadows.refresh();
-  }
+  const setMode = m => { mode = m; box.className = `${m}${open_ ? ' board' : ''}`; st.stick.x = st.stick.y = 0; const fly = m === 'fly'; $('s-fly').textContent = fly ? 'Land' : 'Fly'; box.querySelector('[data-hold=brake]').textContent = fly ? 'Down' : 'Slow'; box.querySelector('[data-hold=jump]').textContent = fly ? 'Up' : 'Jump'; hold.brake = hold.jump = false; };
+  const showMap = on => { open_ = on; document.body.classList.toggle('mapping', on); setMode(mode); keys.clear(); if (on) { document.exitPointerLock?.(); showWay(); $('s-me').setAttribute('cx', x1 - pos.x); $('s-me').setAttribute('cy', z1 - pos.z); } };
   let snap = true, cross = 0; // cross: skis turned across the way they are going, to stop
-  const toward = i => { const a = W[Math.min(i, W.length - 1)], b = W[Math.min(i + 3, W.length - 1)]; return a === b ? yaw : Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])); };
-  function drop(i) { near = Math.min(i, W.length - 2); pos.set(W[near][0], 0, W[near][1]); pos.y = heightAt(pos.x, pos.z); vel.set(0, 0, 0); edge = brake = push = 0; yaw = toward(near); air = false; fall = 0; lastT = rowT = null; snap = true; }
-  function unload() { drop(1); setMode('ski'); say(steerSay(), 7); shadows.refresh(); }
+  const still0 = () => { vel.set(0, 0, 0); edge = brake = push = fall = cross = look = lookP = 0; air = float = false; lastT = rowT = null; snap = true; shadows.refresh(); };
+  function place(x, z, face) { // stand somewhere, clear of whatever is there; facing downhill unless told
+    pos.set(clamp(x, -1090, 1090), 0, clamp(z, -1090, 1090)); still0(); pos.y = heightAt(pos.x, pos.z); for (let i = 0; i < 12; i++) { hit(); pos.y = heightAt(pos.x, pos.z); } const [gx, gz] = slope(pos.x, pos.z); yaw = face ?? Math.atan2(gx, gz); lift = -1; setMode('ski'); st.camPitch = lastPitch = -0.1;
+  }
+  function getOn(i) { lift = i; s = 0; still0(); const L = lifts[i]; player.look(Math.atan2(-L.dir[0], -L.dir[1]), 0); lastYaw = st.camYaw; lastPitch = st.camPitch; setMode('ride'); say(`${L.n}. Look around, or skip to the top.`); }
+  function unload() { const L = lifts[lift], r = D.routes.filter(r => r.lift === lift).sort((a, b) => a.pre - b.pre)[0].p; place(r[2], r[3], heading(r, 1, 4)); say(`Top of ${L.n}. Go anywhere.`); }
+  function setFly(on) { if (on === (mode === 'fly')) return; if (on) { if (mode !== 'ride') { st.camYaw = yaw + look; st.camPitch = -0.1; } pos.y += 1.2; still0(); setMode('fly'); say(touch() ? 'Stick to fly, drag to look.' : 'W to fly where you look, Space up, C down, scroll for speed. F lands.', 6); } else { yaw = st.camYaw; still0(); lastYaw = st.camYaw; lastPitch = st.camPitch; if (pos.y > heightAt(pos.x, pos.z) + 0.3) { air = float = true; } else pos.y = heightAt(pos.x, pos.z); setMode('ski'); } }
+  const dir = V(0, 0, 0);
+  function flyStep(dt) {
+    const cp = Math.cos(st.camPitch); dir.set(-Math.sin(st.camYaw) * cp, Math.sin(st.camPitch), -Math.cos(st.camYaw) * cp); const ahead = st.stick.y + (press('KeyW') || press('ArrowUp')) - (press('KeyS') || press('ArrowDown')), over = st.stick.x + (press('KeyD') || press('ArrowRight')) - (press('KeyA') || press('ArrowLeft'));
+    want.copy(dir).multiplyScalar(ahead).addScaledVector(side.set(Math.cos(st.camYaw), 0, -Math.sin(st.camYaw)), over); want.y += (press('Space') || press('KeyE') || +hold.jump) - (press('KeyC') || press('KeyQ') || +hold.brake); if (want.lengthSq() > 1) want.normalize();
+    want.multiplyScalar(st.flySpeed * (press('ShiftLeft') || press('ShiftRight') || Math.hypot(st.stick.x, st.stick.y) > 0.98 ? 2.5 : 1) * dt); const n = Math.max(1, Math.ceil(want.length() / 0.4)); want.divideScalar(n);
+    for (let i = 0; i < n; i++) { pos.add(want); pos.x = clamp(pos.x, -1130, 1130); pos.z = clamp(pos.z, -1130, 1130); hit(); pos.y = clamp(pos.y, heightAt(pos.x, pos.z) + 0.6, heightAt(pos.x, pos.z) + 600); } vel.set(0, 0, 0);
+  }
   const press = c => (keys.has(c) ? 1 : 0);
   function hit() { // solid things: slide along them, or tumble when hit fast
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [x, z, r] of cells.get(`${Math.floor(pos.x / 8) + i},${Math.floor(pos.z / 8) + j}`) || []) { const dx = pos.x - x, dz = pos.z - z, d = Math.hypot(dx, dz), m = r + 0.38; if (d < m && pos.y - heightAt(x, z) < 6) bump(dx / (d || 1), dz / (d || 1), m - d); }
-    for (const b of boxes) { const dx = pos.x - b.x, dz = pos.z - b.z, u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c, eu = b.L + 0.5 - Math.abs(u), ev = b.W + 0.5 - Math.abs(v); if (eu > 0 && ev > 0) { const [nu, nv, e] = eu < ev ? [Math.sign(u) || 1, 0, eu] : [0, Math.sign(v) || 1, ev]; bump(nu * b.c + nv * b.s, -nu * b.s + nv * b.c, e); } }
+    for (const b of boxes) { const dx = pos.x - b.x, dz = pos.z - b.z, u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c, eu = b.L + 0.5 - Math.abs(u), ev = b.W + 0.5 - Math.abs(v); if (eu > 0 && ev > 0 && pos.y < b.top + 0.6) { const [nu, nv, e] = eu < ev ? [Math.sign(u) || 1, 0, eu] : [0, Math.sign(v) || 1, ev]; bump(nu * b.c + nv * b.s, -nu * b.s + nv * b.c, e); } }
   }
   function bump(nx, nz, e) { pos.x += nx * e; pos.z += nz * e; const v = vel.x * nx + vel.z * nz; if (v < 0) { const hard = -v > 5; vel.x -= v * nx * (hard ? 1.25 : 1); vel.z -= v * nz * (hard ? 1.25 : 1); if (hard && !fall) { vel.multiplyScalar(0.15); fall = 1.6; say('Oof. Shake it off.', 2.5); puff(60, 3); } } }
   function puff(n, k) { for (let i = 0; i < n; i++) { const o = sprayAt++ % SPRAY; sp.set([pos.x + (Math.random() - 0.5) * 0.7, pos.y + 0.08, pos.z + (Math.random() - 0.5) * 0.7], o * 3); sv.set([vel.x * 0.45 + (Math.random() - 0.5) * k, 0.6 + Math.random() * k * 0.7, vel.z * 0.45 + (Math.random() - 0.5) * k, 0.8], o * 4); } }
@@ -189,7 +217,7 @@ export async function createSki({ name, renderer, camera, player, onLeave }) {
   // skis: the edges hold up to a limit that grows as they tilt, and past it they skid and the skid eats speed. A turn is a
   // carve: no tighter than the sidecut allows (13 m skis, 8 m board, tighter as they tilt), nor than 0.9 g of lean can hold.
   function slide(dt) {
-    const st = player.state.stick, board = player.state.who !== 'rider', turn = clamp(press('ArrowRight') + press('KeyD') - press('ArrowLeft') - press('KeyA') + st.x, -1, 1), braking = !!(press('ArrowDown') || press('KeyS') || hold.brake || st.y < -0.75), v = Math.hypot(vel.x, vel.z); tuck = !braking && !fall && (press('ArrowUp') || press('KeyW') || st.y > 0.8) && Math.abs(turn) < 0.4;
+    const st = player.state.stick, board = player.state.who !== 'rider', turn = clamp(press('ArrowRight') + press('KeyD') - press('ArrowLeft') - press('KeyA') + st.x, -1, 1), braking = !!(press('ArrowDown') || press('KeyS') || hold.brake || st.y < -0.75), v = Math.hypot(vel.x, vel.z); const go = !braking && !fall && (press('ArrowUp') || press('KeyW') || st.y > 0.35); tuck = !!go && v > 5 && (st.y === 0 || st.y > 0.8) && Math.abs(turn) < 0.4;
     fall = Math.max(0, fall - dt); edge += clamp((fall ? 0 : turn) - edge, -dt * 4.2, dt * 4.2); brake += clamp((braking ? 1 : 0) - brake, -dt * 5, dt * 5); // tipping onto the other edge takes about half a second
     const [gx, gz] = slope(pos.x, pos.z), cos2 = 1 / (1 + gx * gx + gz * gz), load = G * Math.sqrt(cos2) * clamp(1 + push / G, 0.15, 2.6), sc = board ? 8 : 13;
     const curve = edge * Math.min(1 / (sc * 0.62), 0.9 * load / Math.max(1, v * v)), pivot = edge * (1.5 / (1 + v * v / 12) + brake * 1.5); // slow, or skidding on purpose, the skis are steered round under you
@@ -201,60 +229,78 @@ export async function createSki({ name, renderer, camera, player, onLeave }) {
       const skid = Math.min(Math.abs(b), hold2 * dt); b -= Math.sign(b) * skid; const slipping = Math.abs(b);
       const o = plain !== null ? 1 : D.open[clamp(Math.floor((pos.z + 1140) / 6), 0, 379) * 380 + clamp(Math.floor((pos.x + 1140) / 6), 0, 379)] / 9, v3 = a / flat, mu = 0.04 + (1 - o) * 0.07 + brake * 0.46 + Math.min(0.12, slipping * 0.03) + (fall ? 0.5 : 0);
       a -= Math.sign(a) * Math.min(Math.abs(a), (mu * load + (tuck ? 0.0015 : 0.0041) * v3 * v3) * flat * dt);
-      if (!braking && !fall && a < (tuck ? 3.4 : 2.6) && run < 0.3) a += (1.5 + mu * load + Math.max(0, run) * G) * dt; // hardly moving: poles, or a pushing paw
+      if (go && a < 3.6 * clamp(1 - run * 1.7, 0.3, 1)) a += (2.2 + mu * load + Math.max(0, run) * G) * dt; // poling along, or climbing a hill step by step
+      else if (!go && Math.hypot(a, b) < 0.25 && Math.abs(run) < 0.09) a = 0; // near enough level: you stand
       vel.x = fwd.x * a + side.x * b; vel.z = fwd.z * a + side.z * b; if ((slipping > 0.6 || brake > 0.4) && v > 2.5 && Math.random() < dt * 90) puff(1 + Math.round(brake * 2), 1.4 + v * 0.06);
       if (hold.jump && !fall) { vel.y += 2.7; air = true; pos.y += 0.02; } // a hop of about 40 cm
     } else { const k = 1 - 0.0041 * Math.hypot(v, vel.y) * dt; vel.multiplyScalar(k); }
     hold.jump = false; const h0 = heightAt(pos.x, pos.z); pos.x += vel.x * dt; pos.z += vel.z * dt; if (plain === null) { pos.x = clamp(pos.x, -1090, 1090); pos.z = clamp(pos.z, -1090, 1090); hit(); } const h = heightAt(pos.x, pos.z), climb = clamp((h - h0) / dt, -40, 40);
     if (air) {
-      vel.y -= G * dt; pos.y += vel.y * dt; push = -G;
-      if (pos.y <= h) { const [sx, sz] = slope(pos.x, pos.z), c = 1 / Math.sqrt(1 + sx * sx + sz * sz), into = (vel.y - vel.x * sx - vel.z * sz) * c; vel.x += into * sx * c; vel.z += into * sz * c; vel.y = climb; pos.y = h; air = false; push = 0; if (into < -2) puff(20, 2); if (into < -8.5 && !fall) { fall = 1.6; vel.multiplyScalar(0.3); say('Hard landing.', 2.5); } } // the slope takes the part of your speed that runs into it
+      vel.y -= G * dt; if (float) vel.y = Math.max(vel.y, -7); pos.y += vel.y * dt; push = -G;
+      if (pos.y <= h) { const [sx, sz] = slope(pos.x, pos.z), c = 1 / Math.sqrt(1 + sx * sx + sz * sz), into = (vel.y - vel.x * sx - vel.z * sz) * c; vel.x += into * sx * c; vel.z += into * sz * c; vel.y = climb; pos.y = h; air = float = false; push = 0; if (into < -2) puff(20, 2); if (into < -8.5 && !fall) { fall = 1.6; vel.multiplyScalar(0.3); say('Hard landing.', 2.5); } } // the slope takes the part of your speed that runs into it
     } else {
       const free = vel.y - G * dt; if (climb < free - 0.02 && pos.y + free * dt > h + 0.015 && v > 4) { vel.y = free; pos.y += free * dt; air = true; } else { push += (clamp((climb - vel.y) / dt, -12, 16) - push) * Math.min(1, dt * 9); vel.y = climb; pos.y = h; } // the ground drops away faster than you fall: you are flying
     }
-    // where along the way down: only to know the trail's end and where to put you back
-    for (let i = near, best = Math.hypot(W[near][0] - pos.x, W[near][1] - pos.z); i < Math.min(W.length, near + 14); i++) { const d = Math.hypot(W[i][0] - pos.x, W[i][1] - pos.z); if (d < best) { best = d; near = i; } }
-    if (plain === null && lifts.some(l => Math.hypot(l.p[0] - pos.x, l.p[1] - pos.z) < 16) && near > W.length * 0.5) { setMode('board'); pickLift(lifts.reduce((b, l, i) => Math.hypot(l.p[0] - pos.x, l.p[1] - pos.z) < Math.hypot(lifts[b].p[0] - pos.x, lifts[b].p[1] - pos.z) ? i : b, 0)); }
     moved = v * dt; if (!air && (!lastT || Math.hypot(pos.x - lastT.x, pos.z - lastT.z) > 0.55)) { if (!lastT) lastT = pos.clone(); const hx = pos.x - lastT.x, hz = pos.z - lastT.z, l = Math.hypot(hx, hz) || 1, rx = -hz / l, rz = hx / l; lastT.copy(pos); const row = [];
       (player.state.who === 'rider' ? [-0.15, -0.06, 0.06, 0.15] : [-0.21, 0.0, 0.0, 0.21]).forEach((e, i) => { const x = pos.x + rx * e, z = pos.z + rz * e; row.push(x, heightAt(x, z) + 0.02, z); }); if (rowT) { const k = ti++ % TR * 24; tp.set(rowT, k); tp.set(row, k + 12); } rowT = row; tg.attributes.position.needsUpdate = true; } else if (air) lastT = rowT = null;
   }
 
+  function signpost(speed) { // what the sign at the top says, and whether a lift is close enough to get on
+    const t = trailAt(pos.x, pos.z), base = lifts.find(l => Math.hypot(l.p[0] - pos.x, l.p[1] - pos.z) < 32), clear = D.open[clamp(Math.floor((pos.z + 1140) / 6), 0, 379) * 380 + clamp(Math.floor((pos.x + 1140) / 6), 0, 379)] > 5, name = mode === 'ride' ? lifts[lift].n : t && t.d < 20 && t.run.n ? `${mark(t.run.d)}${t.run.n}` : base ? `Base of ${base.n}` : Math.hypot(pos.x + 250, pos.z + 748) < 45 ? 'Base lodge' : t && t.d < 20 ? 'Connector trail' : clear ? 'Open slope' : 'In the woods'; if ($('s-name').dataset.n !== name) { $('s-name').dataset.n = name; $('s-name').innerHTML = name; }
+    $('s-speed').textContent = mode === 'ski' ? `${Math.round(speed * 2.237)} mph` : ''; foot = mode === 'ski' && speed < 9 ? lifts.findIndex(l => Math.hypot(l.p[0] - pos.x, l.p[1] - pos.z) < (l.chairs ? 15 : 7)) : -1;
+    const b = $('s-ride'); b.hidden = foot < 0; if (foot >= 0) b.textContent = `Ride ${lifts[foot].n}${touch() ? '' : ' (E)'}`;
+  }
   function frame(dt) {
     U.uTime.value += dt; clock += dt; if (sayT > 0 && (sayT -= dt) <= 0) $('s-say').textContent = ''; const who = player.state.who === 'rider' ? pro : cat; cat.rig.visible = who === cat; pro.rig.visible = who === pro; let speed = 0, sit = false;
-    const L = lifts[Math.max(0, lift)];
+    const L = lifts[Math.max(0, lift)]; if (open_) dt = 0;
     if (mode === 'ride') {
       const left = L.len - s; s += dt * L.speed * clamp(Math.min(s / 14 + 0.3, left / 14 + 0.3), 0.3, 1); if (s >= L.len - 0.5) unload();
       else { const c = L.at(s); if (L.chairs) { c.y -= HANG; sit = true; } pos.copy(c); if (sit) pos.y += who === pro ? -0.52 : 0.04; else pos.y += 0.05; yaw = L.turn ?? Math.atan2(-L.dir[0], -L.dir[1]); dyaw = 0; }
     }
-    if (mode === 'ski') { const n = Math.max(1, Math.ceil(dt / 0.017)); for (let i = 0; i < n && mode === 'ski'; i++) slide(dt / n); speed = vel.length(); $('s-speed').textContent = `${Math.round(speed * 2.237)} mph`; }
+    if (mode === 'fly') flyStep(dt);
+    if (mode === 'ski') { const n = Math.max(1, Math.ceil(dt / 0.017)); for (let i = 0; i < n; i++) slide(dt / n || 1e-6); speed = vel.length(); }
+    if (clock > placeT) { placeT = clock + 0.2; signpost(speed); }
     // the figure lies with the slope and leans into its turns
     const [gx, gz] = sit || air ? [0, 0] : slope(pos.x, pos.z); want.set(-gx, 1, -gz).normalize(); nor.lerp(want, snap ? 1 : Math.min(1, dt * 12)).normalize(); lean += (clamp(Math.atan(dyaw * speed / G), -0.75, 0.75) * (air ? 0 : 1) - lean) * Math.min(1, dt * 9); const stop = mode === 'ski' ? brake * Math.min(1, Math.max(0, speed - 3.5) / 4) : 0; cross += ((stop ? (edge < -0.1 ? 1 : edge > 0.1 ? -1 : Math.sign(cross) || 1) * stop * 1.1 : 0) - cross) * Math.min(1, dt * 7);
     const roll = who === cat ? lean * 0.62 : lean; fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); fwd.addScaledVector(nor, -fwd.dot(nor)).normalize(); side.crossVectors(fwd, nor); if (mode === 'ski') { want.copy(nor).addScaledVector(side, V(0, 1, 0).dot(side) * 0.8).normalize(); } else want.copy(nor); side.crossVectors(fwd, want).normalize(); basis.makeBasis(side, want, fwd.clone().negate()); rig.quaternion.setFromRotationMatrix(basis).multiply(q.setFromAxisAngle(V(0, 0, 1), roll)); if (Math.abs(cross) > 0.01) rig.quaternion.multiply(q.setFromAxisAngle(UP, cross)).multiply(q.setFromAxisAngle(V(0, 0, 1), -cross * 0.32)); if (fall) rig.quaternion.multiply(q.setFromAxisAngle(V(0, 0, 1), 1.35 * Math.min(1, fall * 2, (1.6 - fall) * 5)));
-    rig.position.copy(pos); if (mode === 'ski') rig.position.addScaledVector(nor, Math.sin(Math.abs(roll) + Math.abs(cross) * 0.3 + Math.acos(clamp(nor.dot(want), -1, 1)) * 0.8) * (who === cat ? 0.19 : 0.10)); if (mode !== 'board') who.update(dt, { moved: 0, speed: who === pro ? speed : 0, air: false, yaw, dyaw, sink: 0, vy: 0, going: false, tuck, brake: brake > 0.3 && speed < 6, sit, crouch: (tuck ? 0.13 : speed > 1 ? 0.06 : 0.02) + Math.abs(lean) * 0.06 }); if (who === cat) cat.rig.position.y = 0.035;
+    rig.position.copy(pos); if (mode === 'ski' && !air) rig.position.addScaledVector(nor, Math.sin(Math.abs(roll) + Math.abs(cross) * 0.3 + Math.acos(clamp(nor.dot(want), -1, 1)) * 0.8) * (who === cat ? 0.19 : 0.10)); if (mode !== 'fly') who.update(dt, { moved: 0, speed: who === pro ? speed : 0, air: false, yaw, dyaw, sink: 0, vy: 0, going: false, tuck, brake: brake > 0.3 && speed < 6, sit, crouch: (tuck ? 0.13 : speed > 1 ? 0.06 : 0.02) + Math.abs(lean) * 0.06 }); if (who === cat) cat.rig.position.y = 0.035;
     // chairs: up on the right, down on the left; yours is where you are
     const M = basis, one = V(1, 1, 1), qu = new THREE.Quaternion(); lifts.forEach((l, i) => { const m = chairs[i]; if (!m) return; const gap = l.len / l.chairs, off = i === lift && mode === 'ride' ? s % gap : clock * 5 % gap;
       for (let k = 0; k < l.chairs; k++) { const a = off + k * gap; m.setMatrixAt(k, M.compose(l.at(a), qu.setFromAxisAngle(UP, l.turn), one)); m.setMatrixAt(k + l.chairs, M.compose(l.at(l.len - a, -SIDE), qu.setFromAxisAngle(UP, l.turn + Math.PI), one)); } m.instanceMatrix.needsUpdate = true; });
     for (let i = 0; i < SPRAY; i++) if (sv[i * 4 + 3] > 0) { sv[i * 4 + 3] -= dt; sv[i * 4 + 1] -= 5 * dt; for (let k = 0; k < 3; k++) sp[i * 3 + k] += sv[i * 4 + k] * dt; if (sv[i * 4 + 3] <= 0) sp[i * 3 + 1] = -9999; } sg.attributes.position.needsUpdate = true;
     // camera
-    if (mode === 'board') { const a = clock * 0.02 + 0.3; cam.set(-150 + Math.sin(a) * 60, 0, -1010); cam.y = heightAt(cam.x, cam.z) + 60; aim.set(-160, 170, 100); }
+    const turned = st.camYaw - lastYaw, tipped = st.camPitch - lastPitch; lastYaw = st.camYaw; lastPitch = st.camPitch; idle = turned || tipped ? 0 : idle + dt; look = Math.atan2(Math.sin(look + turned), Math.cos(look + turned)); lookP = clamp(lookP + tipped, -0.9, 0.5); if (idle > 1 && speed > 1) { const k = Math.exp(-dt * 2.2); look *= k; lookP *= k; } // look round freely; the view drifts back behind you once you move
+    if (mode === 'fly') { cam.set(pos.x, pos.y + 1.6, pos.z); aim.copy(cam).add(dir.set(-Math.sin(st.camYaw) * Math.cos(st.camPitch), Math.sin(st.camPitch), -Math.cos(st.camYaw) * Math.cos(st.camPitch))); }
     else if (mode === 'ride') { const y = player.state.camYaw, p = player.state.camPitch ?? 0, d = 5.6; want.set(pos.x + Math.sin(y) * d * Math.cos(p), pos.y + 1.7 - Math.sin(p) * d, pos.z + Math.cos(y) * d * Math.cos(p)); want.x -= Math.cos(y) * 1.9; want.z += Math.sin(y) * 1.9; want.y = Math.max(want.y, heightAt(want.x, want.z) + 0.8); cam.lerp(want, snap ? 1 : Math.min(1, dt * 7)); aim.set(pos.x, pos.y + 1.2, pos.z); }
-    else { const v = speed > 2 ? Math.atan2(-vel.x, -vel.z) : yaw, d = 5.0 + speed * 0.07, m = yaw + Math.atan2(Math.sin(v - yaw), Math.cos(v - yaw)) * 0.6; want.set(pos.x + Math.sin(m) * d, 0, pos.z + Math.cos(m) * d); want.y = Math.max(heightAt(want.x, want.z) + 1.5, pos.y + 2.3); cam.lerp(want, snap ? 1 : Math.min(1, dt * 6.5)); cam.y = Math.max(cam.y, heightAt(cam.x, cam.z) + 1.0); const f = V(-Math.sin(m), 0, -Math.cos(m)), e = 9 + speed * 0.5; aim.lerp(want.set(pos.x + f.x * e, (heightAt(pos.x + f.x * e, pos.z + f.z * e) + pos.y) / 2 + 1.0, pos.z + f.z * e), snap ? 1 : Math.min(1, dt * 7)); }
-    snap = false; camera.position.copy(cam); camera.lookAt(aim); const fov = 55 + (mode === 'ski' ? Math.min(13, speed * 0.55) : 0); if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
+    else { const v = speed > 2 ? Math.atan2(-vel.x, -vel.z) : yaw, d = 5.0 + speed * 0.07, m = yaw + Math.atan2(Math.sin(v - yaw), Math.cos(v - yaw)) * 0.6 + look; want.set(pos.x + Math.sin(m) * d, 0, pos.z + Math.cos(m) * d); want.y = Math.max(heightAt(want.x, want.z) + 0.9, Math.max(heightAt(want.x, want.z) + 1.5, pos.y + 2.3) - lookP * d); cam.lerp(want, snap ? 1 : Math.min(1, dt * 6.5)); cam.y = Math.max(cam.y, heightAt(cam.x, cam.z) + 1.0); const f = V(-Math.sin(m), 0, -Math.cos(m)), e = 9 + speed * 0.5; aim.lerp(want.set(pos.x + f.x * e, (air ? pos.y : (heightAt(pos.x + f.x * e, pos.z + f.z * e) + pos.y) / 2) + 1.0 + lookP * e * 0.8, pos.z + f.z * e), snap ? 1 : Math.min(1, dt * 7)); }
+    snap = false; camera.position.copy(cam); camera.lookAt(aim); const fov = mode === 'fly' ? 65 : 55 + (mode === 'ski' ? Math.min(13, speed * 0.55) : 0); if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     const fc = window.toolkit?.freeCam; if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
-    camera.updateMatrixWorld(); sky.update(camera.position); ground.follow(mode === 'board' ? camera.position.x : pos.x, mode === 'board' ? camera.position.z : pos.z); rig.visible = mode !== 'board'; want.copy(mode === 'board' ? aim.set(-240, 25, -720) : pos); shadows.update(want, rig.visible); trees.select(camera); renderer.render(scene, camera);
+    camera.updateMatrixWorld(); sky.update(camera.position); const eye = fc ? camera.position : pos; ground.follow(eye.x, eye.z); rig.visible = mode !== 'fly'; want.copy(pos); if (mode === 'fly') { const t = dir.y < -0.05 ? Math.min(160, (camera.position.y - heightAt(camera.position.x, camera.position.z)) / -dir.y) : 60; want.copy(camera.position).addScaledVector(dir, t); want.y = heightAt(want.x, want.z); } shadows.update(want, rig.visible); trees.select(camera); renderer.render(scene, camera);
   }
 
   // a test bench: a plain slope of so many degrees falling toward -z, entered at v m/s (toolkit.ski.lab in the console)
-  const lab = (deg, v = 0) => { plain = Math.tan(deg * Math.PI / 180); W = [[0, 0], [0, -1e7]]; near = 0; mode = 'ski'; pos.set(0, 0, 0); vel.set(0, -v * plain, -v); yaw = 0; edge = brake = push = fall = 0; air = false; }; lab.step = slide;
-  const act = { home: () => api.stop(), map: () => { back = mode; setMode('board'); if (lift >= 0) pickLift(lift); }, skip: unload, again: () => { drop(near); say(steerSay()); } };
-  box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.lift) pickLift(+b.dataset.lift); else if (b.dataset.route) ride(+b.dataset.route); else if (b.dataset.s) act[b.dataset.s](); $('view').focus({ preventScroll: true }); });
-  for (const b of box.querySelectorAll('[data-hold]')) { b.addEventListener('pointerdown', e => { e.preventDefault(); hold[b.dataset.hold] = true; }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => { if (b.dataset.hold === 'brake') hold.brake = false; }); b.addEventListener('contextmenu', e => e.preventDefault()); }
-  addEventListener('keydown', e => { if (!api.on || e.ctrlKey || e.metaKey) return; keys.add(e.code); if (e.code === 'Space' && !e.repeat) { e.preventDefault(); if (mode === 'ski') hold.jump = true; } if (e.code === 'KeyR' && mode === 'ski') act.again(); if (e.code === 'Escape' || e.code === 'KeyM') { if (mode !== 'board') act.map(); } });
+  const lab = (deg, v = 0) => { plain = Math.tan(deg * Math.PI / 180); mode = 'ski'; pos.set(0, 0, 0); vel.set(0, -v * plain, -v); yaw = 0; edge = brake = push = fall = 0; air = false; }; lab.step = slide;
+  const toTrail = () => { const t = trailAt(pos.x, pos.z, 12); if (t) place(t.x, t.z, t.yaw); };
+  const act = { home: () => api.stop(), map: () => showMap(true), close: () => showMap(false), skip: unload, again: toTrail, fly: () => setFly(mode !== 'fly'), board: () => { if (foot >= 0) getOn(foot); } };
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button'), svg = e.target.closest('#s-map svg');
+    if (svg) { const m = svg.getScreenCTM().inverse(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); showMap(false); place(x1 - p.x, z1 - p.y); say('Here you are.'); }
+    else if (!b) return; else if (b.dataset.lift) { const L = lifts[+b.dataset.lift]; showMap(false); place(L.p[0] - L.dir[0] * 9, L.p[1] - L.dir[1] * 9, Math.atan2(-L.dir[0], -L.dir[1])); } else if (b.dataset.run) { const r = D.runs[+b.dataset.run].p; showMap(false); place(r[0], r[1], heading(r, 0, 1)); say(`Top of ${D.runs[+b.dataset.run].n}.`); } else if (b.dataset.s) act[b.dataset.s]();
+    $('view').focus({ preventScroll: true });
+  });
+  for (const b of box.querySelectorAll('[data-hold]')) { b.addEventListener('pointerdown', e => { e.preventDefault(); hold[b.dataset.hold] = true; }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => { if (b.dataset.hold === 'brake' || mode === 'fly') hold[b.dataset.hold] = false; }); b.addEventListener('contextmenu', e => e.preventDefault()); }
+  addEventListener('keydown', e => {
+    if (!api.on || e.ctrlKey || e.metaKey) return; if (e.code === 'KeyM' && !e.repeat || e.code === 'Escape' && open_) return showMap(!open_); if (open_) return; keys.add(e.code); if (e.code === 'Space') e.preventDefault(); if (e.repeat) return;
+    if (e.code === 'Space' && mode === 'ski') hold.jump = true; if (e.code === 'KeyF') act.fly(); if (e.code === 'KeyR' && mode !== 'ride') toTrail(); if (e.code === 'KeyE' && mode === 'ski') act.board();
+  });
+  $('view').addEventListener('wheel', e => { if (api.on && mode === 'fly') st.flySpeed = clamp(st.flySpeed * (e.deltaY > 0 ? 0.88 : 1.14), 6, 120); }, { passive: true });
   addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); hold.brake = false; });
+  let been = false; const names = on => { for (const [who, a, b, t] of [['panther', 'Snowboard', 'Panther', 'Panther'], ['rider', 'Skis', 'Scooter', 'Football player on a scooter']]) { const e = document.querySelector(`[data-as=${who}]`); e.querySelector('.word').textContent = on ? a : b; e.title = on ? (who === 'rider' ? 'Football player on skis (P)' : 'Panther on a snowboard (P)') : `${t} (P)`; } document.querySelector('[data-as=rider] path').setAttribute('d', on ? SKIS : wheels); for (const c of document.querySelectorAll('[data-as=rider] circle')) c.style.display = on ? 'none' : ''; };
+  const wheels = document.querySelector('[data-as=rider] path').getAttribute('d'), SKIS = 'M4 20L17 3M8 21L21 4'; // the switch shows skis up here, the scooter on campus
   const api = {
-    on: false, lab, frame, scene, D, lifts, pos, vel, heightAt, ride, unload, trunks: cells, get mode() { return mode; }, get s() { return s; }, set s(v) { s = v; }, get yaw() { return yaw; }, get near() { return near; }, get way() { return W; }, get fallen() { return fall > 0; }, get air() { return air; },
-    start() { api.on = true; player.state.busy = true; box.hidden = false; document.body.classList.add('skiing'); snap = true; lift = -1; $('s-second').hidden = true; for (const b of $('s-lifts').children) b.setAttribute('aria-pressed', 'false'); showWay(); setMode('board'); shadows.refresh(); },
-    stop() { if (!api.on) return; api.on = false; keys.clear(); setMode('board'); player.state.busy = false; box.hidden = true; document.body.classList.remove('skiing'); camera.fov = 55; camera.updateProjectionMatrix(); onLeave?.(); },
+    on: false, lab, frame, scene, D, lifts, pos, vel, heightAt, getOn, unload, place, setFly, showMap, trailAt, trunks: cells, boxes, get mode() { return mode; }, get s() { return s; }, set s(v) { s = v; }, get yaw() { return yaw; }, get foot() { return foot; }, get fallen() { return fall > 0; }, get air() { return air; },
+    start() { api.on = true; names(true); st.busy = true; st.fly = false; box.hidden = false; document.body.classList.add('skiing'); scene.add(...snow.air); lastYaw = st.camYaw; lastPitch = st.camPitch; open_ = false; if (!been) { const L = lifts[0]; been = true; place(L.p[0] - L.dir[0] * 13, L.p[1] - L.dir[1] * 13, Math.atan2(-L.dir[0], -L.dir[1])); } else setMode('ski'); snap = true; shadows.refresh(); say(touch() ? 'Push the stick to go. Ski up to a lift to ride it.' : 'W to push off and tuck, A and D to turn, S to slow. Ski up to a lift to ride it.', 9); },
+    stop() { if (!api.on) return; api.on = false; names(false); keys.clear(); if (mode === 'fly') setFly(false); if (mode === 'ride') place(lifts[lift].p[0], lifts[lift].p[1]); showMap(false); setMode('ski'); st.busy = false; box.hidden = true; document.body.classList.remove('skiing'); camera.fov = 55; camera.updateProjectionMatrix(); onLeave?.(); },
   };
   return api;
 }

@@ -67,9 +67,12 @@ Building names are as mapped in OpenStreetMap, so Mead Chapel appears as "Middle
 
 ## Skiing at the Snow Bowl
 
-In winter a pop-up (or the signpost, or the link at the top right) takes you to the Middlebury Snow Bowl: pick a lift, ride
-up, pick a run and ski down. There is no road to it and no clock or score. The football player skis; the panther
-snowboards on all fours. `src/ski.js` is loaded only when you first go.
+In winter a pop-up (or the signpost, or the link at the top right) takes you to the Middlebury Snow Bowl. It is open to
+roam like the campus: you arrive at the foot of a lift and go where you like. Ski up to any of the four lifts and press E
+(or tap the button) to ride, look around on the way, then take any trail or the woods, climb back up, or fly (F). P
+changes character, N changes the snowfall, R finds the nearest trail, and M opens a map where a tap takes you anywhere.
+There is no road to it and no clock or score. The football player skis; the panther snowboards on all fours.
+`src/ski.js` is loaded only when you first go.
 
 - **Mountain**: `data/middlebury-bowl.json`, made by `tools/bake_bowl.py` from OpenStreetMap's lifts, towers and trails and
   the USGS laser scan's ground and trees. Runs that start partway down are reached by the trails that lead to them.

@@ -100,7 +100,7 @@ async function main() {
   const snowfall = () => { if (season !== 'winter') choose('winter'); level = (level + 1) % 3; snow.state.fall = SKY[level]; $('snowfall').textContent = SAY[level]; };
   for (const b of document.querySelectorAll('[data-season]')) b.addEventListener('click', () => { choose(b.dataset.season); canvas.focus(); });
   $('snowfall').addEventListener('click', () => { snowfall(); canvas.focus(); });
-  addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || ski?.on) return; if (e.code === 'Digit1') choose('fall'); if (e.code === 'Digit2') choose('winter'); if (e.code === 'KeyN') snowfall(); });
+  addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || ski?.on && e.code !== 'KeyN') return; if (e.code === 'Digit1') choose('fall'); if (e.code === 'Digit2') choose('winter'); if (e.code === 'KeyN') snowfall(); });
   const as = who => { player.become(who); for (const b of document.querySelectorAll('[data-as]')) b.setAttribute('aria-pressed', String(b.dataset.as === player.state.who)); };
   for (const b of document.querySelectorAll('[data-as]')) b.addEventListener('click', () => { as(b.dataset.as); canvas.focus(); });
   addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat && !e.ctrlKey && !e.metaKey) as(player.state.who === 'panther' ? 'rider' : 'panther'); });
@@ -110,7 +110,7 @@ async function main() {
   let ski = null, going = false;
   const skiing = async () => {
     $('bowl-ask').hidden = true; if (going || ski?.on) return; going = true; const b = $('bowl'), was = b.textContent; b.textContent = 'Driving up';
-    try { if (golf.on) golf.stop(); if (!ski) { await tick(); ski = await (await import('./ski.js')).createSki({ name, renderer, camera, player, onLeave: () => { shadows.refresh(); canvas.focus(); } }); if (window.toolkit) window.toolkit.ski = ski; } choose('winter'); if (player.state.fly) player.setFly(false); ski.start(); }
+    try { if (golf.on) golf.stop(); if (!ski) { await tick(); ski = await (await import('./ski.js')).createSki({ name, renderer, camera, player, snow, onLeave: () => { scene.add(...snow.air); shadows.refresh(); canvas.focus(); } }); if (window.toolkit) window.toolkit.ski = ski; } choose('winter'); if (player.state.fly) player.setFly(false); ski.start(); }
     catch (e) { console.error(e); b.textContent = 'Could not load the mountain'; setTimeout(() => { b.textContent = was; }, 4000); going = false; return; }
     b.textContent = was; going = false;
   };
@@ -164,7 +164,7 @@ async function main() {
 
   const focus = new THREE.Vector3(), aim = new THREE.Vector3();
   const frame = dt => {
-    if (ski?.on) { ski.frame(dt); return; }
+    if (ski?.on) { snow.update(dt, player.pos, camera, renderer.domElement.height, false); const sky = snow.state.sky; if (Math.abs(sky - over) > 0.004) { over = sky; setWeather(over); } ski.frame(dt); return; }
     U.uTime.value += dt; if (golf.on) golf.update(dt); else { player.update(dt); signs.update(performance.now()); } touch.update();
     const fc = window.toolkit?.freeCam; // debug: a free camera { pos: [x, y, z], at: [x, y, z] }
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
