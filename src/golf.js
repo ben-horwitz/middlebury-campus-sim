@@ -49,7 +49,7 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
   const ring = mesh(new THREE.RingGeometry(0.86, 1.0, 48).rotateX(-Math.PI / 2), '#ffffff', cloth), path = Array.from({ length: 22 }, () => mesh(new THREE.SphereGeometry(0.06, 8, 6), '#ffffff'));
   const trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75 })); trail.frustumCulled = false; group.add(trail);
 
-  let hole = 0, tee = 'White', spot = null, strokes = 0, club = 0, mode = 'off', power = 0, held = -1, wait = 0, before = null, wind = [0, 0], was = null, marks = [], struck = 0;
+  let hole = 0, tee = 'White', spot = null, strokes = 0, club = 0, mode = 'off', power = 0, held = -1, wait = 0, before = null, wind = [0, 0], was = null, marks = [], struck = 0, hitAt = 9;
   const p = new THREE.Vector3(), v = new THREE.Vector3(), cam = new THREE.Vector3(), eye = new THREE.Vector3(), key = `golf:${card.name}`; let kept = {}; try { kept = JSON.parse(localStorage.getItem(key)) || {}; } catch { /* private window */ } kept.score ||= {}; tee = kept.tee in card.tees ? kept.tee : tee;
   const save = () => { try { localStorage.setItem(key, JSON.stringify({ ...kept, tee, hole })); } catch { /* nothing kept */ } }, say = t => { $('#g-say').textContent = t; }, yards = m => Math.round(m / YD), floor = (x, z) => heightAt(x, z);
   const gap = () => far([p.x, p.z], spot.pin), aim = () => [-Math.sin(st.camYaw), -Math.cos(st.camYaw)];
@@ -90,7 +90,7 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
   }
 
   function strike() {
-    const [, , deg] = CLUBS[club], u = aim(), f = Math.max(0.02, power), over = f > 0.97 ? (Math.random() - 0.5) * 0.07 : (Math.random() - 0.5) * 0.012, c = Math.cos(over), s = Math.sin(over), d = [u[0] * c - u[1] * s, u[0] * s + u[1] * c]; before = p.clone(); strokes++; struck = 0;
+    const [, , deg] = CLUBS[club], u = aim(), f = Math.max(0.02, power), over = f > 0.97 ? (Math.random() - 0.5) * 0.07 : (Math.random() - 0.5) * 0.012, c = Math.cos(over), s = Math.sin(over), d = [u[0] * c - u[1] * s, u[0] * s + u[1] * c]; before = p.clone(); strokes++; struck = 0; hitAt = 0;
     if (club === PUTTER) { const q = Math.sqrt(2 * LIE.green[3] * reach() * f); v.set(d[0] * q, 0, d[1] * q); mode = 'roll'; } else { const t = deg * Math.PI / 180, q = Math.sqrt(reachFrom(before) * f * G / Math.sin(2 * t)); v.set(d[0] * q * Math.cos(t), q * Math.sin(t), d[1] * q * Math.cos(t)); p.y += 0.05; mode = 'fly'; }
     marks = [p.clone()]; trail.visible = true; box.classList.add('flying'); say(''); cam.copy(camera.position);
   }
@@ -145,7 +145,7 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
   addEventListener('keyup', e => { if (e.code === 'Space') let_(); }); dom.addEventListener('mousedown', () => { if (mode !== 'off' && document.pointerLockElement === dom) press(); }); addEventListener('mouseup', e => { if (e.target !== sw) let_(); });
 
   function start(n = kept.hole || 0) { if (mode !== 'off') return; was = season(); st.busy = true; if (st.fly) player.setFly(false); group.visible = true; box.hidden = false; document.body.classList.add('golfing'); mode = 'aim'; onChange?.(true, was); setUp(n); }
-  function stop() { if (mode === 'off') return; mode = 'off'; st.busy = false; group.visible = false; box.hidden = true; $('#g-card').hidden = true; document.body.classList.remove('golfing'); player.go(p.x, p.z); onChange?.(false, was); }
+  function stop() { if (mode === 'off') return; mode = 'off'; st.busy = false; group.visible = false; box.hidden = true; $('#g-card').hidden = true; document.body.classList.remove('golfing'); player.become(st.who); player.go(p.x, p.z); onChange?.(false, was); }
 
   let mapAt = 0, idle = 0;
   function update(dt) {
@@ -153,7 +153,8 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
     else for (let i = Math.round(Math.min(dt, 0.1) / DT); i > 0 && (mode === 'fly' || mode === 'roll'); i--) step();
     if (st.stick.x && mode === 'aim') st.camYaw -= st.stick.x * dt * 0.8;
     const u = aim(), moving = mode === 'fly' || mode === 'roll', B = moving || mode === 'rest' ? before : p, snowy = snow.depthAt(p.x, p.z);
-    player.stand(dt, B.x + u[1] * 1.25 - u[0] * 0.25, B.z - u[0] * 1.25 - u[1] * 0.25, st.camYaw - 0.25);
+    hitAt += dt; const gone = moving || mode === 'rest', cat = st.who !== 'rider', off = cat ? 0.84 : 1.25, behind = cat ? 0 : 0.25; // the panther stands to the ball, side on to the hole
+    player.stand(dt, B.x + u[1] * off - u[0] * behind, B.z - u[0] * off - u[1] * behind, st.camYaw - (cat ? Math.PI / 2 : 0.25), { back: held >= 0 ? power : 0, through: gone ? Math.min(1, 0.05 + hitAt / 0.32) : 0, putt: club === PUTTER });
     const r = 0.04; ball.position.set(p.x, p.y + r + snowy, p.z);
     if (moving || mode === 'rest') { // follow the ball, a little behind and above
       const sp = Math.hypot(v.x, v.z), d = sp > 0.5 && moving ? [v.x / sp, v.z / sp] : [-Math.sin(st.camYaw), -Math.cos(st.camYaw)], back = club === PUTTER ? 3.4 : 11, up = club === PUTTER ? 1.7 : 4.5; eye.set(p.x - d[0] * back, 0, p.z - d[1] * back); eye.y = Math.max(p.y + up, floor(eye.x, eye.z) + 1.6); cam.lerp(eye, 1 - Math.exp(-dt * (club === PUTTER ? 3 : 2.4))); cam.y = Math.max(cam.y, floor(cam.x, cam.z) + 1.2); camera.position.copy(cam); camera.lookAt(p.x, p.y + 0.3, p.z);

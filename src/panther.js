@@ -53,11 +53,11 @@ export function createPanther(onStep) {
   const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), K = new THREE.Vector3(), W = new THREE.Vector3(), POLE = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0), M = new THREE.Matrix4();
   let phase = 0, run = 0, go = 0, time = 0, turn = 0;
   // moved: metres this frame; speed m/s; dyaw: turning rate; sink: how deep the paws stand in snow; vy: upward speed
-  function pose(dt, { moved, speed, air, yaw, dyaw, sink, vy }) {
+  function pose(dt, { moved, speed, air, yaw, dyaw, sink, vy, crouch = 0 }) { // crouch: metres lower, paws where they are (on skis)
     time += dt; run += ((speed > 5.2 ? 1 : 0) - run) * Math.min(1, dt * 5); go += (Math.min(1, speed / 0.9) - go) * Math.min(1, dt * 9); turn += (Math.max(-1, Math.min(1, dyaw * 0.35)) - turn) * Math.min(1, dt * 6);
     const stride = (0.98 + 1.55 * run) * S, duty = 0.64 - 0.36 * run; phase = (phase + moved / stride) % 1;
     const w = phase * Math.PI * 2, bound = run * go, snow = sink / S, lift = 0.07 + 0.08 * run + Math.min(0.2, snow * 0.7);
-    body.position.y = (air ? 0.05 : go * (0.007 * Math.sin(w * 2) * (1 - run) + 0.075 * bound * Math.sin(w + 0.6)) - 0.015 * go + (1 - go) * 0.003 * Math.sin(time * 1.7)) - snow * 0.25;
+    body.position.y = (air ? 0.05 : go * (0.007 * Math.sin(w * 2) * (1 - run) + 0.075 * bound * Math.sin(w + 0.6)) - 0.015 * go + (1 - go) * 0.003 * Math.sin(time * 1.7)) - snow * 0.25 - crouch;
     body.rotation.set(air ? THREE.MathUtils.clamp(vy * 0.05, -0.25, 0.3) : bound * 0.13 * Math.sin(w + 2.1), turn * 0.10, turn * 0.10 + go * (1 - run) * 0.045 * Math.sin(w)); body.updateMatrix(); M.copy(body.matrix).invert();
     for (const L of legs) {
       const p = (phase + L.walk * (1 - run) + L.run * run) % 1, reach = stride / S * duty * 0.5, planted = p < duty; let z, y = 0, tilt = 0; // tilt: heel up, toes trailing

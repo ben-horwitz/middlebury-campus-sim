@@ -16,7 +16,7 @@ python3 tools/serve.py 5390     # then open http://127.0.0.1:5390/
 Click and move the mouse to look (or drag), WASD or arrows to walk, Shift to run, Space to jump. Press F to fly: Space goes up, C
 goes down, the mouse wheel sets the speed, and F again lands. Look at a building
 to see its name. P swaps the panther for a football player on an electric scooter (or `?as=rider`). The signpost lists places:
-click a blade to go there. G starts a round of golf.
+click a blade to go there. G starts a round of golf, where the panther stands up on two legs.
 
 On a phone or tablet: the left side of the screen is a stick (push it to the rim to run), the right side looks around, and
 the buttons jump and fly. Phones get lighter graphics (`src/quality.js`; `?lite=0` or `?lite=1` overrides).
@@ -64,6 +64,19 @@ Building names are as mapped in OpenStreetMap, so Mead Chapel appears as "Middle
 - **Horizon** (`src/sky.js`): the real terrain out to 60 km, Green Mountains to the east and Adirondacks to the west.
 - **Beyond the map** (`src/wilds.js`): trees past the mapped square, out to about 3.5 km. Where they stand is made up from
   noise and the shape of the land, not from a survey.
+
+## Skiing at the Snow Bowl
+
+In winter a pop-up (or the signpost, or the link at the top right) takes you to the Middlebury Snow Bowl: pick a lift, ride
+up, pick a run and ski down. There is no road to it and no clock or score. The football player skis; the panther
+snowboards on all fours. `src/ski.js` is loaded only when you first go.
+
+- **Mountain**: `data/middlebury-bowl.json`, made by `tools/bake_bowl.py` from OpenStreetMap's lifts, towers and trails and
+  the USGS laser scan's ground and trees. Runs that start partway down are reached by the trails that lead to them.
+- **Physics** (`slide()` in `src/ski.js`): gravity along the real slope, glide friction 0.04, air drag for an 80 kg skier
+  standing or tucked, edges that hold up to a limit and then skid, carved turns no tighter than the sidecut or about 1 g
+  allows, and flight when the ground drops away. `toolkit.ski.lab(degrees, speed)` is a test slope for checking it.
+- **Estimated**: the look of the lodge, chairs and towers, tower heights, and the chairs' speed (faster than life).
 
 ## Golf
 

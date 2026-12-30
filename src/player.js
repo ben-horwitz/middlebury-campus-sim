@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { createPanther } from './panther.js';
 import { createRider } from './rider.js';
+import { createGolfer } from './golfer.js';
 
 const R = 0.42, STEP = 0.55, TALL = 1.6, HULL = 0.9, WALK = 3.4, SPRINT = 12, EYE = 1.12;
 const CAST = { panther: { eye: 1.3, dist: 4.7 }, rider: { eye: 1.42, dist: 4.7 } }, CRUISE = 13, FAST = 34; // the electric scooter: cruising and flat out, m/s
@@ -29,10 +30,10 @@ export function createPlayer({ camera, dom, heightAt, solids, bound, snow }) {
     snow.stamp(x, z, 0.098 + deep * 0.12, deep, yaw, 1.45 + deep + (quick ? 0.4 : 0));
     if (d > 0.05) snow.kick(x, heightAt(x, z) + d * 0.8, z, Math.sin(yaw) * speed * 0.35, Math.cos(yaw) * speed * 0.35, quick ? 9 : 2);
   });
-  const rig = new THREE.Group(); rig.rotation.order = 'YXZ'; rig.add(cat.rig); let lastYaw = 0, sink = 0, rider = null, sinceTrack = 0;
+  const rig = new THREE.Group(); rig.rotation.order = 'YXZ'; rig.add(cat.rig); let lastYaw = 0, sink = 0, rider = null, golfer = null, sinceTrack = 0;
   function become(who) { // the football player is built the first time it is picked
     if (who === 'rider' && !rider) { rider = createRider(); rig.add(rider.rig); }
-    st.who = who in CAST ? who : 'panther'; st.roll = 0; cat.rig.visible = st.who === 'panther'; if (rider) rider.rig.visible = st.who === 'rider';
+    st.who = who in CAST ? who : 'panther'; st.roll = 0; cat.rig.visible = st.who === 'panther'; if (golfer) golfer.rig.visible = false; if (rider) rider.rig.visible = st.who === 'rider';
   }
   function tyres(moved, depth) { // the wheels cut one narrow groove, pressed every 20 cm
     sinceTrack += moved; if (!depth || !st.ground || sinceTrack < 0.2) return; sinceTrack = 0;
@@ -150,9 +151,11 @@ export function createPlayer({ camera, dom, heightAt, solids, bound, snow }) {
   }
 
   return {
-    bound, stand(dt, x, z, yaw) { // hold still at a spot (golf.js runs its own camera)
+    bound, stand(dt, x, z, yaw, swing) { // hold still at a spot (golf.js runs its own camera); swing: what the club is doing
       pos.set(x, heightAt(x, z), z); st.yaw = yaw; st.speed = st.roll = 0; const depth = snow.depthAt(x, z); rig.visible = true; rig.position.set(x, pos.y + depth + 0.012, z); rig.rotation.set(0, yaw, 0); lastYaw = yaw;
       const side = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0); st.camYaw -= side * dt * (keys.has('ShiftLeft') ? 0.12 : 0.6);
+      if (swing && st.who !== 'rider') { if (!golfer) { golfer = createGolfer(); rig.add(golfer.rig); } golfer.rig.visible = true; cat.rig.visible = false; golfer.update(dt, swing); return; } // the panther golfs on two legs
+      if (golfer) golfer.rig.visible = false;
       (st.who === 'rider' ? rider : cat).update(dt, { moved: 0, speed: 0, air: false, yaw, dyaw: 0, sink: 0, vy: 0, going: false });
     },
     rig, pos, state: st, update, setFly, jump, become,

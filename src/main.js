@@ -95,20 +95,30 @@ async function main() {
   const SKY = [0, 0.45, 0.92], SAY = ['Let it snow', 'Snow harder', 'Stop the snow']; let level = 0, over = 0, season = '';
   const choose = s => {
     season = s; U.uOvercast.value = over = 0; if (s === 'fall') level = 0; snow.state.fall = SKY[level]; setSeason(s); grass.visible = s === 'fall'; shadows.refresh();
-    for (const b of document.querySelectorAll('[data-season]')) b.setAttribute('aria-pressed', String(b.dataset.season === s)); $('snowfall').hidden = s !== 'winter'; $('snowfall').textContent = SAY[level];
+    for (const b of document.querySelectorAll('[data-season]')) b.setAttribute('aria-pressed', String(b.dataset.season === s)); $('snowfall').hidden = s !== 'winter'; $('bowl').hidden = s !== 'winter'; if (s !== 'winter') $('bowl-ask').hidden = true; $('snowfall').textContent = SAY[level];
   };
   const snowfall = () => { if (season !== 'winter') choose('winter'); level = (level + 1) % 3; snow.state.fall = SKY[level]; $('snowfall').textContent = SAY[level]; };
   for (const b of document.querySelectorAll('[data-season]')) b.addEventListener('click', () => { choose(b.dataset.season); canvas.focus(); });
   $('snowfall').addEventListener('click', () => { snowfall(); canvas.focus(); });
-  addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey) return; if (e.code === 'Digit1') choose('fall'); if (e.code === 'Digit2') choose('winter'); if (e.code === 'KeyN') snowfall(); });
+  addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || ski?.on) return; if (e.code === 'Digit1') choose('fall'); if (e.code === 'Digit2') choose('winter'); if (e.code === 'KeyN') snowfall(); });
   const as = who => { player.become(who); for (const b of document.querySelectorAll('[data-as]')) b.setAttribute('aria-pressed', String(b.dataset.as === player.state.who)); };
   for (const b of document.querySelectorAll('[data-as]')) b.addEventListener('click', () => { as(b.dataset.as); canvas.focus(); });
   addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat && !e.ctrlKey && !e.metaKey) as(player.state.who === 'panther' ? 'rider' : 'panther'); });
   const query = new URLSearchParams(location.search), asked = query.get('season'); as(query.get('as') || 'panther'); choose(asked in SEASONS ? asked : 'winter');
 
+  // ---- the Snow Bowl: a mountain of its own, fetched the first time you go (ski.js)
+  let ski = null, going = false;
+  const skiing = async () => {
+    $('bowl-ask').hidden = true; if (going || ski?.on) return; going = true; const b = $('bowl'), was = b.textContent; b.textContent = 'Driving up';
+    try { if (golf.on) golf.stop(); if (!ski) { await tick(); ski = await (await import('./ski.js')).createSki({ name, renderer, camera, player, onLeave: () => { shadows.refresh(); canvas.focus(); } }); if (window.toolkit) window.toolkit.ski = ski; } choose('winter'); if (player.state.fly) player.setFly(false); ski.start(); }
+    catch (e) { console.error(e); b.textContent = 'Could not load the mountain'; setTimeout(() => { b.textContent = was; }, 4000); going = false; return; }
+    b.textContent = was; going = false;
+  };
+  $('bowl').addEventListener('click', skiing); $('bowl-go').addEventListener('click', skiing); $('bowl-no').addEventListener('click', () => { $('bowl-ask').hidden = true; canvas.focus(); });
+
   const golf = createGolf({ data, card, scene, camera, dom: canvas, player, heightAt, solids: buildings.solids, trunks: pts, ground, snow, season: () => season, onChange: (on, was) => choose(on ? 'fall' : was) }); // the course opens in fall
-  const signs = createSigns({ places: style?.places, player, go: p => { if (p.go === 'golf') golf.start(); else { if (player.state.fly) player.setFly(false); player.go(...p.from); player.look(Math.atan2(-(p.at[0] - player.pos.x), -(p.at[1] - player.pos.z)), p.up ?? 0.04); player.state.yaw = player.state.camYaw; player.state.roll = 0; } canvas.focus(); } });
-  addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey) golf.on ? golf.stop() : golf.start(); });
+  const signs = createSigns({ places: style?.places, player, go: p => { if (p.go === 'golf') golf.start(); else if (p.go === 'ski') skiing(); else { if (player.state.fly) player.setFly(false); player.go(...p.from); player.look(Math.atan2(-(p.at[0] - player.pos.x), -(p.at[1] - player.pos.z)), p.up ?? 0.04); player.state.yaw = player.state.camYaw; player.state.roll = 0; } canvas.focus(); } });
+  addEventListener('keydown', e => { if (e.code === 'KeyG' && !ski?.on && !e.repeat && !e.ctrlKey && !e.metaKey) golf.on ? golf.stop() : golf.start(); });
 
   // spawn at the campus's start point (else the origin), or the nearest point to it outside every building (spiral search)
   const start = SPAWN[name] || { x: 0, z: 0, yaw: 0 };
@@ -154,6 +164,7 @@ async function main() {
 
   const focus = new THREE.Vector3(), aim = new THREE.Vector3();
   const frame = dt => {
+    if (ski?.on) { ski.frame(dt); return; }
     U.uTime.value += dt; if (golf.on) golf.update(dt); else { player.update(dt); signs.update(performance.now()); } touch.update();
     const fc = window.toolkit?.freeCam; // debug: a free camera { pos: [x, y, z], at: [x, y, z] }
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
@@ -180,6 +191,7 @@ async function main() {
   clearTimeout(slow);
   bar(1, '');
   $('loading').classList.add('done');
+  if (season === 'winter') setTimeout(() => { if (season === 'winter' && !golf.on && !ski?.on) $('bowl-ask').hidden = false; }, 5000);
 }
 
 main().catch(e => { console.error(e); if (!$('loading').classList.contains('error')) fail(`Something went wrong: ${e.message}`); });
