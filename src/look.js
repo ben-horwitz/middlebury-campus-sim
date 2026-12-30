@@ -26,7 +26,7 @@ export const palette = {
 
 export const SEASONS = {
   // a clear October afternoon: low warm sun, deep blue sky, fair-weather cumulus
-  fall: { elevation: 34, azimuth: 222, sun: [2.75, 2.35, 1.80], zenith: [0.060, 0.190, 0.62], horizon: [0.48, 0.68, 0.94], sky: [0.40, 0.52, 0.72], bounce: [0.17, 0.16, 0.10], haze: 1 / 24000, clouds: 0.36, exposure: 0.62 },
+  fall: { elevation: 34, azimuth: 222, sun: [2.75, 2.35, 1.80], zenith: [0.060, 0.190, 0.62], horizon: [0.48, 0.68, 0.94], sky: [0.40, 0.52, 0.72], bounce: [0.165, 0.165, 0.135], haze: 1 / 24000, clouds: 0.36, exposure: 0.62 },
   // a cold bright January day after snow: lower, whiter sun, paler sky, light thrown back up by the snow
   winter: { elevation: 27, azimuth: 214, sun: [2.45, 2.2, 1.85], zenith: [0.075, 0.23, 0.68], horizon: [0.58, 0.76, 1.00], sky: [0.42, 0.54, 0.76], bounce: [0.36, 0.38, 0.43], haze: 1 / 20000, clouds: 0.32, exposure: 0.55 },
 };

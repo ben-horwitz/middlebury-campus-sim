@@ -67,7 +67,7 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind) {
     },
     gable(o, F) {
       const { w, y, rise = 1.8, d = 0.5, y0 = -0.5 } = o, c = o.wall ? rgb(o.wall) : wall, st = [style[0], style[1], style[2], Math.floor((w - 0.8) / style[2]) * style[2]], m = (w - st[3]) / 2; st.win = style.win;
-      F.quad([[-w / 2, y0, d], [w / 2, y0, d], [w / 2, y, d], [-w / 2, y, d]], [0, 0, 1], c, o.wall ? 1.2 : kind, st, [[-m, y0], [w - m, y0], [w - m, y], [-m, y]]);
+      F.quad([[-w / 2, y0, d], [w / 2, y0, d], [w / 2, y, d], [-w / 2, y, d]], [0, 0, 1], c, o.wall ? 1 : kind, st, [[-m, y0], [w - m, y0], [w - m, y], [-m, y]]);
       for (const k of [-1, 1]) F.quad([[k * w / 2, y0, 0], [k * w / 2, y0, d], [k * w / 2, y, d], [k * w / 2, y, 0]], [k, 0, 0], c, N);
       if (o.quoins) for (const k of [-1, 1]) for (let q = 0; q * 0.45 < y; q++) { const l = q % 2 ? 0.75 : 0.5, a = k * w / 2, b = a - k * l; F.box(Math.min(a, b) - (k < 0 ? 0.04 : 0), Math.max(a, b) + (k > 0 ? 0.04 : 0), q * 0.45, q * 0.45 + 0.42, d - 0.3, d + 0.05, T); }
       F.box(-w / 2 - 0.25, w / 2 + 0.25, y - 0.42, y, 0, d + 0.25, T); F.prism(0, w, y, rise, o.back ?? -w * 0.8, d, o.face ? rgb(o.face) : o.wall ? c : T, roof, 0.3);
