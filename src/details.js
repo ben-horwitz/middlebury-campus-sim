@@ -56,16 +56,24 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind, she
     door(o, F) {
       const w = o.w || 1.3, h = o.h || 2.4, y = o.y || 0, k = o.kind || 'simple', c = o.col ? rgb(o.col) : DOOR; let d = o.d || 0; if (y > 0.1) steps(F, w + 1.2, y, d + (k === 'simple' ? 0.5 : 1.1));
       F.block(-w / 2 - 0.3, w / 2 + 0.3, y, y + h + 0.3, d - 0.2, d + 0.24);
-      F.box(-w / 2, w / 2, y, y + h, d, d + 0.10, c); F.glass(0, w * 0.9, y + h * 0.45, h * 0.42, d + 0.115, 0); F.box(-w / 2 - 0.22, -w / 2, y, y + h + 0.1, d, d + 0.18, T); F.box(w / 2, w / 2 + 0.22, y, y + h + 0.1, d, d + 0.18, T); F.box(-w / 2 - 0.3, w / 2 + 0.3, y + h, y + h + 0.32, d, d + 0.24, T);
+      F.box(-w / 2, w / 2, y, y + h, d, d + 0.10, c); if (o.panels) { // two solid leaves, three sunk panels each
+        const dim = c.map(v => v * 0.55), rim = c.map(v => v * 0.8), q = (x0, x1, y0, y1, k, z) => F.quad([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [0, 0, 1], k);
+        q(-0.02, 0.02, y, y + h, dim, d + 0.115); for (const k of [-1, 1]) for (const [u, v] of [[0.05, 0.30], [0.35, 0.68], [0.73, 0.95]]) { const x = k * w / 4; q(x - w * 0.17, x + w * 0.17, y + h * u, y + h * v, dim, d + 0.112); q(x - w * 0.17 + 0.05, x + w * 0.17 - 0.03, y + h * u + 0.03, y + h * v - 0.06, rim, d + 0.118); }
+      } else F.glass(0, w * 0.9, y + h * 0.45, h * 0.42, d + 0.115, 0); F.box(-w / 2 - 0.22, -w / 2, y, y + h + 0.1, d, d + 0.18, T); F.box(w / 2, w / 2 + 0.22, y, y + h + 0.1, d, d + 0.18, T); F.box(-w / 2 - 0.3, w / 2 + 0.3, y + h, y + h + 0.32, d, d + 0.24, T);
       if (k === 'arch') { const p = []; for (let i = 0; i <= 10; i++) { const a = Math.PI * i / 10; p.push([Math.cos(a), Math.sin(a)]); } for (let i = 0; i < 10; i++) for (const [r, dd, cc] of [[w / 2 + 0.3, 0.2, T], [w / 2 - 0.02, 0.22, DARK]]) B.tri([[F.at(0, y + h + 0.3, d + dd), [0, y]], [F.at(p[i][0] * r, y + h + 0.3 + p[i][1] * r, d + dd), [0, y]], [F.at(p[i + 1][0] * r, y + h + 0.3 + p[i + 1][1] * r, d + dd), [0, y]]], F.dir(0, 0, 1), cc, [99, N]); }
+      if (k === 'temple') { F.box(-w / 2 - 0.55, -w / 2 - 0.2, y, y + h + 0.3, d, d + 0.28, T); F.box(w / 2 + 0.2, w / 2 + 0.55, y, y + h + 0.3, d, d + 0.28, T); F.box(-w / 2 - 0.7, w / 2 + 0.7, y + h + 0.3, y + h + 0.85, d, d + 0.4, T); F.prism(0, w + 1.4, y + h + 0.85, 0.6, d, d + 0.38, T, T, 0.1); } // flat piers and a low pediment against the wall
       if (k === 'columns' || k === 'pediment') { for (const q of [-1, 1]) { F.round(q * (w / 2 + 0.45), d + 0.95, 0.15, 0.13, y, y + h + 0.3, T); } F.box(-w / 2 - 0.75, w / 2 + 0.75, y + h + 0.3, y + h + 0.75, d, d + 1.25, T); if (k === 'pediment') F.prism(0, w + 1.5, y + h + 0.75, 0.75, d, d + 1.2, T, roof, 0.12); }
     },
     portico(o, F) {
       const { w, h, y = 0.5, d = 3, n = 4, pediment = 2 } = o, r = o.r || h / 19; steps(F, w, y, d + 0.4); F.box(-w / 2 - 0.3, w / 2 + 0.3, y - 0.1, y, 0, d + 0.4, STEP);
-      for (let i = 0; i < n; i++) { const s = -w / 2 + r * 1.5 + (w - r * 3) * i / (n - 1); F.box(s - r * 1.3, s + r * 1.3, y, y + 0.3, d - r * 1.9, d + r * 0.7, T); F.round(s, d - r * 0.6, r, r * 0.84, y + 0.3, y + h - 0.35, T, 14); F.box(s - r * 1.35, s + r * 1.35, y + h - 0.35, y + h, d - r * 1.95, d + r * 0.75, T); }
+      for (let i = 0; i < n; i++) { const s = -w / 2 + r * 1.5 + (w - r * 3) * i / (n - 1); F.box(s - r * 1.3, s + r * 1.3, y, y + 0.3, d - r * 1.9, d + r * 0.7, T); F.round(s, d - r * 0.6, r, r * 0.84, y + 0.3, y + h - 0.62, T, 14); F.round(s, d - r * 0.6, r * 0.95, r * 0.95, y + h - 0.72, y + h - 0.62, T, 14); F.round(s, d - r * 0.6, r * 0.86, r * 1.28, y + h - 0.62, y + h - 0.35, T, 14); F.box(s - r * 1.35, s + r * 1.35, y + h - 0.35, y + h, d - r * 1.95, d + r * 0.75, T); }
       for (const s of [-w / 2 + r, w / 2 - r]) F.box(s - r, s + r, y, y + h, 0, 0.25, T);
       F.box(-w / 2 - 0.1, w / 2 + 0.1, y + h, y + h + h * 0.14, 0, d + 0.25, T); F.box(-w / 2 - 0.45, w / 2 + 0.45, y + h + h * 0.14, y + h + h * 0.19, 0, d + 0.6, T);
       if (pediment) F.prism(0, w + 0.5, y + h * 1.19, pediment, o.back ?? -3, d + 0.2, T, roof, 0.4);
+      if (o.oculus) { // a round window with crossed bars in the pediment
+        const R = o.oculus, cy = y + h * 1.19 + pediment * 0.40, D = d + 0.22, fan = (r1, dd, c) => { for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * Math.PI, b = (i + 1) / 24 * 2 * Math.PI; B.tri([[F.at(0, cy, dd), [0, cy]], [F.at(Math.cos(a) * r1, cy + Math.sin(a) * r1, dd), [0, cy]], [F.at(Math.cos(b) * r1, cy + Math.sin(b) * r1, dd), [0, cy]]], F.dir(0, 0, 1), c, [99, N]); } };
+        fan(R, D, rgb('#cfccc4')); fan(R * 0.86, D + 0.02, T); fan(R * 0.66, D + 0.04, DARK); for (const [a, b] of [[R * 0.66, 0.035], [0.035, R * 0.66]]) F.box(-a, a, cy - b, cy + b, D + 0.03, D + 0.07, T);
+      }
     },
     gable(o, F) {
       const { w, y, rise = 1.8, d = 0.5, y0 = -0.5 } = o, c = o.wall ? rgb(o.wall) : wall, st = [style[0], style[1], style[2], Math.floor((w - 0.8) / style[2]) * style[2]], m = (w - st[3]) / 2; st.win = style.win;
