@@ -96,7 +96,14 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind, she
     cupola(o, F) {
       let y = o.y; const c = o.col ? rgb(o.col) : T, cc = rgb(o.capCol || '#4b5056'); let r = 1, n = 8;
       for (const [rr, h, sides = 8, open = 0] of o.tiers) { r = rr; n = sides; const t = sides === 4 ? 0.5 : 0.5, R = rr / Math.cos(Math.PI / sides), st = open ? [h + 3, open, 2 * rr * Math.tan(Math.PI / sides), 2 * rr * Math.tan(Math.PI / sides)] : undefined; if (st) st.win = [h * 0.62, h * 0.16, o.type ?? 1, 0, 0, 0];
-        F.round(0, 0, R, R, y, y + h, c, sides, t, st ? 1 : N, st); F.round(0, 0, R + 0.22, R + 0.28, y + h - 0.28, y + h, c, sides, t); F.disc(0, 0, R + 0.28, y + h, c, sides, t); y += h; }
+        F.round(0, 0, R, R, y, y + h, c, sides, t, st ? 1 : N, st); F.round(0, 0, R + 0.22, R + 0.28, y + h - 0.28, y + h, c, sides, t); F.disc(0, 0, R + 0.28, y + h, c, sides, t);
+        if (o.tiers[o.slats]?.[1] === h) for (let k = 0; k < 4; k++) { // belfry: dark arched openings behind pale slats
+          const C = [1, 0, -1, 0][k], S = [0, 1, 0, -1][k], w = open / 2, y0 = y + h * 0.16, top = y0 + h * 0.62 - w, on = (u, v, d) => [u * S + d * C, v, d * S - u * C], half = v => v <= top ? w : Math.sqrt(Math.max(0, w * w - (v - top) ** 2));
+          const strip = (v0, v1, d, col, m = 0) => F.quad([on(-half(v0) - m, v0, d), on(half(v0) + m, v0, d), on(half(v1) + m, v1, d), on(-half(v1) - m, v1, d)], [C, 0, S], col);
+          strip(y0 - 0.1, top, rr + 0.03, T, 0.14); strip(y0, top, rr + 0.05, DARK); for (let i = 0; i < 8; i++) { const v = i => top + w * Math.sin(i / 8 * Math.PI / 2); strip(v(i), v(i + 1), rr + 0.03, T, 0.14); strip(v(i), v(i + 1), rr + 0.05, DARK); }
+          for (let v = y0 + 0.12; v < top + w - 0.2; v += 0.36) strip(v, v + 0.13, rr + 0.08, T); F.quad([on(-0.04, y0, rr + 0.1), on(0.04, y0, rr + 0.1), on(0.04, top + w, rr + 0.1), on(-0.04, top + w, rr + 0.1)], [C, 0, S], T);
+        }
+        y += h; }
       const R = r / Math.cos(Math.PI / n) + 0.1, H = o.capH || r;
       if (o.cap === 'dome') { for (let i = 0; i < 6; i++) { const p = i / 6 * Math.PI / 2, q = (i + 1) / 6 * Math.PI / 2; F.round(0, 0, R * Math.cos(p), R * Math.cos(q) + 0.02, y + H * Math.sin(p), y + H * Math.sin(q), cc, Math.max(n, 12), 0.5); } } else F.round(0, 0, R, 0.05, y, y + H, cc, n, 0.5);
       F.round(0, 0, 0.05, 0.03, y + H, y + H + (o.pole ?? 1.2), DARK, 5); if (o.pole !== 0) F.box(-0.35, 0.35, y + H + 0.75, y + H + 0.82, -0.03, 0.03, DARK);

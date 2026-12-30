@@ -570,7 +570,8 @@
      "cap": "spire",
      "capH": 10.6,
      "capCol": "#3f444c",
-     "pole": 1.6
+     "pole": 1.6,
+     "slats": 1
     }
    ]
   },
