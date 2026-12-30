@@ -15,7 +15,10 @@ python3 tools/serve.py 5390     # then open http://127.0.0.1:5390/
 
 Click and move the mouse to look (or drag), WASD or arrows to walk, Shift to run, Space to jump. Press F to fly: Space goes up, C
 goes down, the mouse wheel sets the speed, and F again lands. Look at a building
-to see its name.
+to see its name. P swaps the panther for a football player on a scooter (or `?as=rider`).
+
+On a phone or tablet: the left side of the screen is a stick (push it to the rim to run), the right side looks around, and
+the buttons jump and fly. Phones get lighter graphics (`src/quality.js`; `?lite=0` or `?lite=1` overrides).
 
 Two seasons: the Fall and Winter buttons, or keys 1 and 2, or `?season=winter` in the address. In winter, N (or the
 button) cycles light snow, heavy snow and clear. Any static file host works for publishing. On GitHub: Settings > Pages >
@@ -30,6 +33,7 @@ python3 tools/bake_lidar.py --name middlebury
 python3 tools/bake_ortho.py --name middlebury
 python3 tools/bake_trees.py --name middlebury
 python3 tools/bake_horizon.py --name middlebury
+python3 tools/bake_roofs.py --name middlebury     # last; needs shapely
 ```
 
 The first command makes the map with estimated building heights. The second replaces the estimates with measurements
@@ -52,8 +56,9 @@ Building names are as mapped in OpenStreetMap, so Mead Chapel appears as "Middle
 - **Snow** (`src/snow.js`): open ground carries drifted snow, plowed walks and roads a thin crust with banks along the
   edges. Paws press tracks that stay until new snow fills them, deep snow slows you, and while it snows the depth grows
   (much faster than real life) until the plows come round.
-- **The panther** (`src/panther.js`): an original sculpt, made while looking at photographs of the bronze panther by the
-  stadium and of the parade costume. No logo is used or traced.
+- **The panther** (`src/panther.js`): an original cartoon mascot in blue plush and a plain navy jersey. No photograph of
+  the game-day costume was found to work from, so it is a best guess, not a copy, and carries no college artwork.
+- **The football player** (`src/rider.js`): number 00, nobody in particular.
 - **Horizon** (`src/sky.js`): the real terrain out to 60 km, Green Mountains to the east and Adirondacks to the west.
 
 ## Materials
@@ -77,3 +82,12 @@ included in this project.
 - **Tree species**: Middlebury College campus tree map (https://sites.middlebury.edu/middland/campus-tree-map/).
 - **Distant terrain**: Terrain Tiles on AWS (https://registry.opendata.aws/terrain-tiles/).
 - **three.js** 0.170.0: MIT, vendored in `vendor/three/`.
+
+## Buildings up close
+
+`tools/bake_roofs.py` turns the laser scan of every larger roof into clean flat planes with real walls where the height
+steps. `data/middlebury-style.json` then says what photographs show and a scan cannot: wall material, window size and
+rhythm (`win`), doors, columns, chimneys, dormers and cupolas (`deco`, drawn by `src/details.js`), and whole wings built by
+hand (`parts`). Halls without an entry have typical windows for their size, which are a guess.
+
+`src/solids.js` makes everything drawn solid: walls, roofs, stairs, columns and tree trunks. You can land on roofs.

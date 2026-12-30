@@ -10,6 +10,7 @@
 // Cost. Three levels of detail per species; the lists are re-sorted when the camera moves or turns (select()).
 // Where they stand and what they are: tools/bake_lidar.py (place, height) and tools/bake_trees.py (species).
 import * as THREE from 'three';
+import { Q } from './quality.js';
 import { U, LIGHT, FOG } from './look.js';
 import { toPts, inside, rng } from './geom.js';
 
@@ -33,7 +34,7 @@ export const SPECIES = {
   h: { name: 'cedar', H: 12, R: 2.4, base: 0.04, conifer: 'cedar', wide: t => 0.08 + 0.92 * Math.pow(1 - t, 0.65), droop: 0.12, whorls: 32, per: 7, card: ['cedar', 1.0], bark: '#6b5a4c', green: ['#47603a', '#3f5735', '#526a40'] },
   l: { name: 'larch', H: 18, R: 3.3, base: 0.1, conifer: 'larch', wide: t => 0.08 + 0.92 * Math.pow(1 - t, 0.85), droop: 0.08, whorls: 26, per: 6, card: ['pine', 1.1], bark: '#6a5b4c', fall: ['#cf9c34', '#c48b2a'] },
 };
-const NEAR = 46, MID = 150;
+const NEAR = Q.near, MID = Q.mid;
 
 // ---------------------------------------------------------------- the leaf atlas: 8 tiles, R = light and shade, G = 1 leaf / 0 wood, A = shape
 function atlas(renderer) {

@@ -5,6 +5,7 @@
 // keeps large lawns from reading as flat fills. A second, coarse mask (1 px per metre) records where trees must not
 // grow (paths, roads, water, pitches, paving); trees.js asks it through blocked(x, z).
 import * as THREE from 'three';
+import { Q } from './quality.js';
 import { palette } from './look.js';
 import { toPts, rng } from './geom.js';
 
@@ -58,7 +59,7 @@ function markings(ctx, r, a, s, X, Z, fields) {
 }
 
 export function paintGround(data, field, renderer, litter = () => {}) {
-  const s = Math.min(2, 4096 / Math.max(field.W, field.D)); // pixels per metre
+  const s = Math.min(2, Q.ground / Math.max(field.W, field.D)); // pixels per metre
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(field.W * s); canvas.height = Math.ceil(field.D * s);
   const ctx = canvas.getContext('2d');
@@ -94,7 +95,7 @@ export function paintGround(data, field, renderer, litter = () => {}) {
   };
 
   // what the plows clear: roads, paths, steps and paving, 2 px per metre, and the same blurred (~4 m) to know its edges
-  const w = Math.min(3200, Math.ceil(field.W * 2)), d = Math.min(3200, Math.ceil(field.D * 2)), c = document.createElement('canvas'); c.width = w; c.height = d;
+  const w = Math.min(Q.plow, Math.ceil(field.W * 2)), d = Math.min(Q.plow, Math.ceil(field.D * 2)), c = document.createElement('canvas'); c.width = w; c.height = d;
   const pc = c.getContext('2d', { willReadFrequently: true }), k = w / field.W; pc.fillStyle = '#000'; pc.fillRect(0, 0, w, d);
   paint(pc, { areas: data.areas.filter(a => a.k === 'paving'), paths: data.paths }, field, k, 'plow');
   const img = pc.getImageData(0, 0, w, d).data, plow = new Uint8Array(w * d); for (let i = 0; i < plow.length; i++) plow[i] = img[i * 4];

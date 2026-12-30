@@ -1,0 +1,103 @@
+// details.js: the parts a photo shows and a laser scan blurs, placed on a hall by its "deco" list in data/<name>-style.json.
+//
+// Anything on a wall is placed by the way it faces: { on: 172, u: 0.5 } is the middle of the longest wall facing 172
+// degrees (compass bearing), i picks the next longest. Heights are metres above the building's pad.
+// { at: [x, z], on } gives the spot itself instead of a wall.
+//   door     { on, u, w, h, y, kind: simple | columns | pediment | arch, steps }
+//   portico  { on, u, w, h, y, d, n, pediment }     columns carrying an entablature and a pediment
+//   gable    { on, u, w, y, rise, d, y0, quoins, wall }  a pedimented bay standing forward of the wall
+//   dormers  { on, n, y, w, h, back, span, kind: gable | arch | hip | shed, col }
+//   chimney  { at: [x, z], w, d, y: [from, to], turn, col }
+//   cupola   { at: [x, z], y, tiers: [[radius, height, sides, open], ...], cap: dome | spire | hip, capH, turn, col, capCol }
+//   band     { y, h, out, col }                     a course right round the walls
+//   quoins   { y: [from, to], col }                 dressed corner stones
+import { palette } from './look.js';
+
+const col = (rgb, c, k = 1) => rgb(c || palette.trim, k);
+
+export function decorate(B, list, rings, base, wall, roof, rgb, style, kind) {
+  const ring = rings[0], N = 2; // kind 2: plain, weathered
+  const edges = ring.map((a, i) => { const b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6; return { a, b, L, r: [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n: [(b[1] - a[1]) / L, -(b[0] - a[0]) / L] }; });
+  const facing = (deg, i = 0) => { const t = deg * Math.PI / 180, q = [Math.sin(t), -Math.cos(t)]; const e = edges.filter(e => e.n[0] * q[0] + e.n[1] * q[1] > 0.93).sort((x, y) => y.L - x.L); return e[Math.min(i, e.length - 1)]; };
+  // a frame: s along the wall, y up, d out of it
+  const frame = (o, r, n) => {
+    const at = (s, y, d) => [o[0] + r[0] * s + n[0] * d, base + y, o[1] + r[1] * s + n[1] * d];
+    const dir = (s, y, d) => [r[0] * s + n[0] * d, y, r[1] * s + n[1] * d];
+    const quad = (p, nn, c, k = N, st, fac) => B.quad(...p.map(([s, y, d], i) => [at(s, y, d), fac ? fac[i] : [s + d, y]]), dir(...nn), c, [99, k], st);
+    const flat = (s, d) => { const p = at(s, 0, d); return [p[0], p[2]]; }, block = (s0, s1, y0, y1, d0, d1) => { const r = [flat(s0, d0), flat(s1, d0), flat(s1, d1), flat(s0, d1)], a = r.reduce((t, p, i) => { const q = r[(i + 1) % 4]; return t + p[0] * q[1] - q[0] * p[1]; }, 0); B.solid(a < 0 ? r.reverse() : r, base + y0, base + y1); };
+    const box = (s0, s1, y0, y1, d0, d1, c, k = N) => {
+      if (d1 > 0.3 && s1 - s0 > 0.25 && d1 - d0 > 0.2) block(s0, s1, y0, y1, d0, d1);
+      quad([[s0, y0, d1], [s1, y0, d1], [s1, y1, d1], [s0, y1, d1]], [0, 0, 1], c, k); quad([[s1, y0, d0], [s0, y0, d0], [s0, y1, d0], [s1, y1, d0]], [0, 0, -1], c, k);
+      quad([[s0, y0, d0], [s0, y0, d1], [s0, y1, d1], [s0, y1, d0]], [-1, 0, 0], c, k); quad([[s1, y0, d1], [s1, y0, d0], [s1, y1, d0], [s1, y1, d1]], [1, 0, 0], c, k);
+      quad([[s0, y1, d1], [s1, y1, d1], [s1, y1, d0], [s0, y1, d0]], [0, 1, 0], c, k); quad([[s0, y0, d0], [s1, y0, d0], [s1, y0, d1], [s0, y0, d1]], [0, -1, 0], c, k);
+    };
+    const prism = (s, w, y, rise, d0, d1, face, top, ov = 0.25) => { // a little gable roof running out of the wall
+      block(s - w / 2, s + w / 2, y, y + rise, d0, d1); const h = rise, m = Math.hypot(w / 2, h), W = w / 2 + ov, yb = y - ov * h / (w / 2);
+      B.tri([[at(s - w / 2, y, d1), [0, y]], [at(s + w / 2, y, d1), [0, y]], [at(s, y + h, d1), [0, y + h]]], dir(0, 0, 1), face, [99, N]);
+      for (const k of [-1, 1]) { quad([[s + k * W, yb, d1 + ov], [s, y + h, d1 + ov], [s, y + h, d0], [s + k * W, yb, d0]], [k * h / m, w / 2 / m, 0], top, 0); quad([[s + k * W, yb - 0.22, d1 + ov], [s, y + h - 0.24, d1 + ov], [s, y + h, d1 + ov], [s + k * W, yb, d1 + ov]], [0, 0, 1], T); }
+    };
+    const round = (s, d, r0, r1, y0, y1, c, sides = 10, turn = 0, k = N, st) => {
+      if (y1 - y0 > 1) block(s - r0 * 0.9, s + r0 * 0.9, y0, y1, d - r0 * 0.9, d + r0 * 0.9);
+      for (let i = 0; i < sides; i++) { const p = (i + turn) / sides * 2 * Math.PI, q = (i + 1 + turn) / sides * 2 * Math.PI, m = (p + q) / 2, w = 2 * r0 * Math.sin(Math.PI / sides);
+        quad([[s + Math.cos(p) * r0, y0, d + Math.sin(p) * r0], [s + Math.cos(q) * r0, y0, d + Math.sin(q) * r0], [s + Math.cos(q) * r1, y1, d + Math.sin(q) * r1], [s + Math.cos(p) * r1, y1, d + Math.sin(p) * r1]], [Math.cos(m), (r0 - r1) / (y1 - y0 || 1), Math.sin(m)], c, k, st, st && [[0, 0], [w, 0], [w, y1 - y0], [0, y1 - y0]]); }
+    };
+    const disc = (s, d, r0, y, c, sides = 10, turn = 0) => { for (let i = 0; i < sides; i++) { const p = (i + turn) / sides * 2 * Math.PI, q = (i + 1 + turn) / sides * 2 * Math.PI; B.tri([[at(s, y, d), [0, y]], [at(s + Math.cos(p) * r0, y, d + Math.sin(p) * r0), [0, y]], [at(s + Math.cos(q) * r0, y, d + Math.sin(q) * r0), [0, y]]], [0, 1, 0], c, [99, N]); } };
+    // glazing: one window drawn by the facade shader on its own small quad
+    const glass = (s, w, y0, h, d, type = 0) => { const st = [h + 2, w - 0.16, w, w]; st.win = [h - 0.16, 0.08, type, 0, 0, 0]; quad([[s - w / 2, y0, d], [s + w / 2, y0, d], [s + w / 2, y0 + h, d], [s - w / 2, y0 + h, d]], [0, 0, 1], T, 1, st, [[0, 0], [w, 0], [w, h], [0, h]]); };
+    return { at, dir, quad, box, prism, round, disc, glass };
+  };
+  const T = rgb(palette.trim, 0.96), DOOR = rgb('#1d2f52'), STEP = rgb('#b9b6ae'), DARK = rgb('#22262b');
+  const spot = o => { if (o.at && o.on !== undefined) { const t = o.on * Math.PI / 180, n = [Math.sin(t), -Math.cos(t)]; return Object.assign(frame(o.at, [-n[1], n[0]], n), { L: o.L || 10 }); }
+    if (o.at) { const t = (o.turn || 0) * Math.PI / 180; return frame(o.at, [Math.cos(t), Math.sin(t)], [-Math.sin(t), Math.cos(t)]); } const e = facing(o.on, o.i); if (!e) return null; const s = e.L * (o.u ?? 0.5); return Object.assign(frame([e.a[0] + e.r[0] * s, e.a[1] + e.r[1] * s], e.r, e.n), { L: e.L }); };
+  const steps = (F, w, y, d) => { const n = Math.max(1, Math.round(y / 0.17)); for (let i = 0; i < n; i++) F.box(-w / 2 - 0.25, w / 2 + 0.25, -1.5, y * (n - i) / n, 0, d + (i + 1) * 0.3, STEP); };
+
+  const make = {
+    door(o, F) {
+      const w = o.w || 1.3, h = o.h || 2.4, y = o.y || 0, k = o.kind || 'simple', c = o.col ? rgb(o.col) : DOOR; let d = o.d || 0; if (y > 0.1) steps(F, w + 1.2, y, d + (k === 'simple' ? 0.5 : 1.1));
+      F.box(-w / 2, w / 2, y, y + h, d, d + 0.10, c); F.glass(0, w * 0.9, y + h * 0.45, h * 0.42, d + 0.115, 0); F.box(-w / 2 - 0.22, -w / 2, y, y + h + 0.1, d, d + 0.18, T); F.box(w / 2, w / 2 + 0.22, y, y + h + 0.1, d, d + 0.18, T); F.box(-w / 2 - 0.3, w / 2 + 0.3, y + h, y + h + 0.32, d, d + 0.24, T);
+      if (k === 'arch') { const p = []; for (let i = 0; i <= 10; i++) { const a = Math.PI * i / 10; p.push([Math.cos(a), Math.sin(a)]); } for (let i = 0; i < 10; i++) for (const [r, dd, cc] of [[w / 2 + 0.3, 0.2, T], [w / 2 - 0.02, 0.22, DARK]]) B.tri([[F.at(0, y + h + 0.3, d + dd), [0, y]], [F.at(p[i][0] * r, y + h + 0.3 + p[i][1] * r, d + dd), [0, y]], [F.at(p[i + 1][0] * r, y + h + 0.3 + p[i + 1][1] * r, d + dd), [0, y]]], F.dir(0, 0, 1), cc, [99, N]); }
+      if (k === 'columns' || k === 'pediment') { for (const q of [-1, 1]) { F.round(q * (w / 2 + 0.45), d + 0.95, 0.15, 0.13, y, y + h + 0.3, T); } F.box(-w / 2 - 0.75, w / 2 + 0.75, y + h + 0.3, y + h + 0.75, d, d + 1.25, T); if (k === 'pediment') F.prism(0, w + 1.5, y + h + 0.75, 0.75, d, d + 1.2, T, roof, 0.12); }
+    },
+    portico(o, F) {
+      const { w, h, y = 0.5, d = 3, n = 4, pediment = 2 } = o, r = o.r || h / 19; steps(F, w, y, d + 0.4); F.box(-w / 2 - 0.3, w / 2 + 0.3, y - 0.1, y, 0, d + 0.4, STEP);
+      for (let i = 0; i < n; i++) { const s = -w / 2 + r * 1.5 + (w - r * 3) * i / (n - 1); F.box(s - r * 1.3, s + r * 1.3, y, y + 0.3, d - r * 1.9, d + r * 0.7, T); F.round(s, d - r * 0.6, r, r * 0.84, y + 0.3, y + h - 0.35, T, 14); F.box(s - r * 1.35, s + r * 1.35, y + h - 0.35, y + h, d - r * 1.95, d + r * 0.75, T); }
+      for (const s of [-w / 2 + r, w / 2 - r]) F.box(s - r, s + r, y, y + h, 0, 0.25, T);
+      F.box(-w / 2 - 0.1, w / 2 + 0.1, y + h, y + h + h * 0.14, 0, d + 0.25, T); F.box(-w / 2 - 0.45, w / 2 + 0.45, y + h + h * 0.14, y + h + h * 0.19, 0, d + 0.6, T);
+      if (pediment) F.prism(0, w + 0.5, y + h * 1.19, pediment, o.back ?? -3, d + 0.2, T, roof, 0.4);
+    },
+    gable(o, F) {
+      const { w, y, rise = 1.8, d = 0.5, y0 = -0.5 } = o, c = o.wall ? rgb(o.wall) : wall, st = [style[0], style[1], style[2], Math.floor((w - 0.8) / style[2]) * style[2]], m = (w - st[3]) / 2; st.win = style.win;
+      F.quad([[-w / 2, y0, d], [w / 2, y0, d], [w / 2, y, d], [-w / 2, y, d]], [0, 0, 1], c, o.wall ? 1.2 : kind, st, [[-m, y0], [w - m, y0], [w - m, y], [-m, y]]);
+      for (const k of [-1, 1]) F.quad([[k * w / 2, y0, 0], [k * w / 2, y0, d], [k * w / 2, y, d], [k * w / 2, y, 0]], [k, 0, 0], c, N);
+      if (o.quoins) for (const k of [-1, 1]) for (let q = 0; q * 0.45 < y; q++) { const l = q % 2 ? 0.75 : 0.5, a = k * w / 2, b = a - k * l; F.box(Math.min(a, b) - (k < 0 ? 0.04 : 0), Math.max(a, b) + (k > 0 ? 0.04 : 0), q * 0.45, q * 0.45 + 0.42, d - 0.3, d + 0.05, T); }
+      F.box(-w / 2 - 0.25, w / 2 + 0.25, y - 0.42, y, 0, d + 0.25, T); F.prism(0, w, y, rise, o.back ?? -w * 0.8, d, o.face ? rgb(o.face) : o.wall ? c : T, roof, 0.3);
+      if (o.oculus) { F.round(0, d + 0.02, 0, 0, 0, 0.01, T, 4); F.glass(0, 1.0, y + rise * 0.22, 0.8, d + 0.05, 1); }
+    },
+    dormers(o, F) {
+      const { n, y, w = 1.3, h = 1.5, back = 1.2, span = 0.86, kind: k = 'gable' } = o, L = F.L * span, c = o.col ? rgb(o.col) : T;
+      for (let i = 0; i < n; i++) { const s = n === 1 ? 0 : -L / 2 + L * i / (n - 1), f = -back, r = f - (o.deep || 3.2), G = { ...F };
+        F.quad([[s - w / 2, y, f], [s + w / 2, y, f], [s + w / 2, y + h, f], [s - w / 2, y + h, f]], [0, 0, 1], c); F.glass(s, w - 0.24, y + 0.1, h - 0.16, f + 0.03, k === 'arch' ? 1 : 0);
+        for (const q of [-1, 1]) F.quad([[s + q * w / 2, y - 1, r], [s + q * w / 2, y - 1, f], [s + q * w / 2, y + h, f], [s + q * w / 2, y + h, r]], [q, 0, 0], o.cheek ? rgb(o.cheek) : roof);
+        if (k === 'shed') F.quad([[s - w / 2 - 0.2, y + h, f + 0.25], [s + w / 2 + 0.2, y + h, f + 0.25], [s + w / 2 + 0.2, y + h + 0.5, r], [s - w / 2 - 0.2, y + h + 0.5, r]], [0, 0.98, 0.17], roof, 0);
+        else if (k === 'arch') { const R = w / 2 + 0.14, z = 6; for (let j = 0; j < z; j++) { const p = Math.PI * j / z, q = Math.PI * (j + 1) / z, m = (p + q) / 2, u = a => [s + Math.cos(a) * R, y + h - 0.05 + Math.sin(a) * R * 0.75]; const [a0, a1] = [u(p), u(q)]; F.quad([[...a0, f + 0.16], [...a1, f + 0.16], [...a1, r], [...a0, r]], [Math.cos(m), Math.sin(m), 0], roof, 0); B.tri([[F.at(s, y + h - 0.05, f + 0.05), [0, y]], [F.at(...a0, f + 0.05), [0, y]], [F.at(...a1, f + 0.05), [0, y]]], F.dir(0, 0, 1), c, [99, N]); } }
+        else F.prism(s, w, y + h, w * 0.42, r, f, c, roof, 0.16); }
+    },
+    chimney(o, F) { const { w, d, y } = o, c = o.col ? rgb(o.col) : wall, k = o.col ? (o.brick === false ? N : 1.4) : kind; F.box(-w / 2, w / 2, y[0], y[1] - 0.35, -d / 2, d / 2, c, o.col ? N : N); F.box(-w / 2 - 0.12, w / 2 + 0.12, y[1] - 0.35, y[1], -d / 2 - 0.12, d / 2 + 0.12, o.cap ? rgb(o.cap) : c); F.box(-w / 2 + 0.2, w / 2 - 0.2, y[1], y[1] + 0.02, -d / 2 + 0.2, d / 2 - 0.2, DARK); },
+    cupola(o, F) {
+      let y = o.y; const c = o.col ? rgb(o.col) : T, cc = rgb(o.capCol || '#4b5056'); let r = 1, n = 8;
+      for (const [rr, h, sides = 8, open = 0] of o.tiers) { r = rr; n = sides; const t = sides === 4 ? 0.5 : 0.5, R = rr / Math.cos(Math.PI / sides), st = open ? [h + 3, open, 2 * rr * Math.tan(Math.PI / sides), 2 * rr * Math.tan(Math.PI / sides)] : undefined; if (st) st.win = [h * 0.62, h * 0.16, o.type ?? 1, 0, 0, 0];
+        F.round(0, 0, R, R, y, y + h, c, sides, t, st ? 1 : N, st); F.round(0, 0, R + 0.22, R + 0.28, y + h - 0.28, y + h, c, sides, t); F.disc(0, 0, R + 0.28, y + h, c, sides, t); y += h; }
+      const R = r / Math.cos(Math.PI / n) + 0.1, H = o.capH || r;
+      if (o.cap === 'dome') { for (let i = 0; i < 6; i++) { const p = i / 6 * Math.PI / 2, q = (i + 1) / 6 * Math.PI / 2; F.round(0, 0, R * Math.cos(p), R * Math.cos(q) + 0.02, y + H * Math.sin(p), y + H * Math.sin(q), cc, Math.max(n, 12), 0.5); } } else F.round(0, 0, R, 0.05, y, y + H, cc, n, 0.5);
+      F.round(0, 0, 0.05, 0.03, y + H, y + H + (o.pole ?? 1.2), DARK, 5); if (o.pole !== 0) F.box(-0.35, 0.35, y + H + 0.75, y + H + 0.82, -0.03, 0.03, DARK);
+    },
+    band(o) { for (const e of edges) if (e.L > 0.4) { const F = frame(e.a, e.r, e.n), d = o.out || 0.09; F.box(-d, e.L + d, o.y, o.y + (o.h || 0.28), -0.1, d, o.col ? rgb(o.col) : T); } },
+    quoins(o) { const c = o.col ? rgb(o.col) : T, [y0, y1] = o.y; edges.forEach((e, i) => { const p = edges[(i + edges.length - 1) % edges.length]; if (e.L < 1.6 || p.L < 1.6 || p.n[0] * e.r[0] + p.n[1] * e.r[1] > -0.6) return; const A = frame(e.a, e.r, e.n), P = frame(p.b, p.r, p.n);
+      for (let k = 0; y0 + k * 0.46 < y1; k++) { const y = y0 + k * 0.46, l = k % 2 ? 0.8 : 0.5, m = 1.3 - l; A.box(-0.04, l, y, y + 0.43, -0.2, 0.045, c); P.box(-m, 0.04, y, y + 0.43, -0.2, 0.045, c); } }); },
+    porch(o, F) { // a verandah: posts, a rail and a shed roof
+      const { w, h = 2.6, y = 0.5, d = 2.4 } = o, n = o.n || Math.max(2, Math.round(w / 2.6)); F.box(-w / 2, w / 2, -0.4, y, 0, d, STEP); for (let i = 0; i < n; i++) { const s = -w / 2 + 0.15 + (w - 0.3) * i / (n - 1); F.box(s - 0.1, s + 0.1, y, y + h, d - 0.3, d - 0.1, T); }
+      F.box(-w / 2 - 0.15, w / 2 + 0.15, y + h, y + h + 0.32, 0, d + 0.1, T); F.quad([[-w / 2 - 0.3, y + h + 0.32, d + 0.3], [w / 2 + 0.3, y + h + 0.32, d + 0.3], [w / 2 + 0.3, y + h + 1.1, 0], [-w / 2 - 0.3, y + h + 1.1, 0]], [0, 0.95, 0.3], roof, 0);
+    },
+  };
+  for (const o of list) { const F = o.is === 'band' || o.is === 'quoins' ? null : spot(o); if (F || o.is === 'band' || o.is === 'quoins') make[o.is](o, F); }
+}

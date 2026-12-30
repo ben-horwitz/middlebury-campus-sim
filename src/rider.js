@@ -2,7 +2,7 @@
 //
 // Uniform from photographs of Middlebury home games: navy jersey and pants, white numerals, belt, socks and gloves, navy
 // helmet with white wings and stripes. The number is 00, so it is nobody's in particular; no logo, lettering or likeness.
-// He pushes with the right foot (paced by distance, so the foot stays put on the ground), stands on when coasting, tucks
+// The player pushes with the right foot (paced by distance, so the foot stays put on the ground), stands on when coasting, tucks
 // in when going flat out, and leans into turns. Everything faces -z.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

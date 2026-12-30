@@ -2,151 +2,1399 @@
  "about": "Materials by OSM building id, judged by eye from photos on middlebury.edu and from OSM building:material tags. mat: stone, smooth or clapboard. Tower tiers: see tower() in src/buildings.js; the chapel spire above 41 m is estimated from photos (the laser scan missed it). parts: see parts() in src/buildings.js. Roof colours come from tools/bake_ortho.py; the roof entries here are only a fallback.",
  "buildings": {
   "w29123236": {
-   "wall": "#b9b4a8",
+   "wall": "#aeaca6",
    "roof": "#5f5a5a",
    "mat": "stone",
-   "name": "Painter Hall"
+   "name": "Painter Hall",
+   "win": {
+    "w": 1.0,
+    "h": 1.5,
+    "fh": 2.65,
+    "sill": 0.75,
+    "bay": 2.9
+   },
+   "deco": [
+    {
+     "is": "chimney",
+     "at": [
+      82.5,
+      -49.8
+     ],
+     "turn": -85.5,
+     "w": 1.1,
+     "d": 2.2,
+     "y": [
+      8.5,
+      15.6
+     ],
+     "col": "#80594c"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      89.7,
+      -49.3
+     ],
+     "turn": -85.5,
+     "w": 1.1,
+     "d": 2.2,
+     "y": [
+      8.5,
+      15.6
+     ],
+     "col": "#80594c"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      84.9,
+      -80.2
+     ],
+     "turn": -85.5,
+     "w": 1.1,
+     "d": 2.2,
+     "y": [
+      8.5,
+      15.6
+     ],
+     "col": "#80594c"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      92.1,
+      -79.7
+     ],
+     "turn": -85.5,
+     "w": 1.1,
+     "d": 2.2,
+     "y": [
+      8.5,
+      15.6
+     ],
+     "col": "#80594c"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      86.8,
+      -58.8
+     ],
+     "turn": -85.5,
+     "w": 1.0,
+     "d": 1.8,
+     "y": [
+      12,
+      16
+     ],
+     "col": "#80594c"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      87.8,
+      -70.7
+     ],
+     "turn": -85.5,
+     "w": 1.0,
+     "d": 1.8,
+     "y": [
+      12,
+      16
+     ],
+     "col": "#80594c"
+    },
+    {
+     "is": "door",
+     "on": 94,
+     "u": 0.2,
+     "kind": "pediment",
+     "y": 0.6,
+     "h": 2.3
+    },
+    {
+     "is": "door",
+     "on": 94,
+     "u": 0.5,
+     "kind": "pediment",
+     "y": 0.6,
+     "h": 2.3
+    },
+    {
+     "is": "door",
+     "on": 94,
+     "u": 0.8,
+     "kind": "pediment",
+     "y": 0.6,
+     "h": 2.3
+    },
+    {
+     "is": "door",
+     "on": 274,
+     "u": 0.2,
+     "kind": "pediment",
+     "y": 0.6,
+     "h": 2.3
+    },
+    {
+     "is": "door",
+     "on": 274,
+     "u": 0.5,
+     "kind": "pediment",
+     "y": 0.6,
+     "h": 2.3
+    },
+    {
+     "is": "door",
+     "on": 274,
+     "u": 0.8,
+     "kind": "pediment",
+     "y": 0.6,
+     "h": 2.3
+    }
+   ]
   },
   "w29123193": {
-   "wall": "#b9b4a8",
+   "wall": "#aeaca6",
    "roof": "#5f5a5a",
    "mat": "stone",
-   "name": "Starr Hall"
+   "name": "Starr Hall",
+   "win": {
+    "w": 1.05,
+    "h": 1.65,
+    "fh": 3.1,
+    "sill": 0.85,
+    "bay": 3.3,
+    "lift": 0.6
+   },
+   "deco": [
+    {
+     "is": "gable",
+     "on": 96,
+     "u": 0.26,
+     "w": 6.5,
+     "y": 13.1,
+     "rise": 3.2,
+     "d": 0.04,
+     "back": -7,
+     "face": "#aeaca6"
+    },
+    {
+     "is": "gable",
+     "on": 96,
+     "u": 0.74,
+     "w": 6.5,
+     "y": 13.1,
+     "rise": 3.2,
+     "d": 0.04,
+     "back": -7,
+     "face": "#aeaca6"
+    },
+    {
+     "is": "gable",
+     "on": 276,
+     "u": 0.26,
+     "w": 6.5,
+     "y": 13.1,
+     "rise": 3.2,
+     "d": 0.04,
+     "back": -7,
+     "face": "#aeaca6"
+    },
+    {
+     "is": "gable",
+     "on": 276,
+     "u": 0.74,
+     "w": 6.5,
+     "y": 13.1,
+     "rise": 3.2,
+     "d": 0.04,
+     "back": -7,
+     "face": "#aeaca6"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      75.7,
+      66.0
+     ],
+     "turn": -83.9,
+     "w": 1.1,
+     "d": 1.6,
+     "y": [
+      15,
+      18.6
+     ],
+     "col": "#80594c"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      76.8,
+      55.5
+     ],
+     "turn": -83.9,
+     "w": 1.1,
+     "d": 1.6,
+     "y": [
+      15,
+      18.6
+     ],
+     "col": "#80594c"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      77.9,
+      45.6
+     ],
+     "turn": -83.9,
+     "w": 1.1,
+     "d": 1.6,
+     "y": [
+      15,
+      18.6
+     ],
+     "col": "#80594c"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      79.0,
+      35.1
+     ],
+     "turn": -83.9,
+     "w": 1.1,
+     "d": 1.6,
+     "y": [
+      15,
+      18.6
+     ],
+     "col": "#80594c"
+    },
+    {
+     "is": "door",
+     "on": 96,
+     "u": 0.26,
+     "kind": "simple",
+     "y": 0.5
+    },
+    {
+     "is": "door",
+     "on": 96,
+     "u": 0.74,
+     "kind": "simple",
+     "y": 0.5
+    },
+    {
+     "is": "door",
+     "on": 276,
+     "u": 0.26,
+     "kind": "simple",
+     "y": 0.5
+    },
+    {
+     "is": "door",
+     "on": 276,
+     "u": 0.74,
+     "kind": "simple",
+     "y": 0.5
+    }
+   ]
   },
   "w29123205": {
-   "wall": "#b9b4a8",
+   "wall": "#aeaca6",
    "roof": "#66605e",
    "mat": "stone",
    "tower": "#f1efe9",
    "spire": "#4b5056",
-   "towers": [
-    [
-     85.3,
-     -8.1,
-     0.999,
-     0.053,
-     15.7,
-     [
+   "towers": [],
+   "name": "Old Chapel",
+   "win": {
+    "w": 1.05,
+    "h": 1.8,
+    "fh": 3.15,
+    "sill": 0.8,
+    "bay": 3.1
+   },
+   "deco": [
+    {
+     "is": "cupola",
+     "at": [
+      85.3,
+      -8.1
+     ],
+     "turn": 3,
+     "y": 13.2,
+     "tiers": [
       [
-       2.7,
-       2.6,
-       21.8
+       2.8,
+       5.6,
+       4
       ],
       [
-       2.1,
-       2.1,
-       26.6
+       2.15,
+       4.0,
+       4,
+       1.7
       ],
       [
-       1.4,
-       1.4,
-       28.2
+       1.7,
+       2.2,
+       8,
+       0.8
       ]
      ],
-     30.2
-    ]
-   ],
-   "name": "Old Chapel"
+     "cap": "dome",
+     "capH": 2.0,
+     "capCol": "#e4e1d8",
+     "pole": 2
+    },
+    {
+     "is": "door",
+     "on": 93,
+     "u": 0.5,
+     "kind": "pediment",
+     "y": 1.4,
+     "w": 1.7
+    },
+    {
+     "is": "door",
+     "on": 273,
+     "u": 0.5,
+     "kind": "pediment",
+     "y": 0.6
+    },
+    {
+     "is": "chimney",
+     "at": [
+      68.0,
+      -4.9
+     ],
+     "turn": 3.0,
+     "w": 1,
+     "d": 1.4,
+     "y": [
+      14,
+      18.5
+     ],
+     "col": "#80594c"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      68.4,
+      -12.9
+     ],
+     "turn": 3.0,
+     "w": 1,
+     "d": 1.4,
+     "y": [
+      14,
+      18.5
+     ],
+     "col": "#80594c"
+    }
+   ]
   },
   "w29125488": {
-   "wall": "#ece9e1",
+   "wall": "#e9e6de",
    "roof": "#5a5d64",
    "mat": "smooth",
    "tower": "#f1efe9",
    "spire": "#3f444c",
-   "towers": [
-    [
-     -143.7,
-     -13.2,
-     0.997,
-     -0.083,
-     23.7,
-     [
+   "towers": [],
+   "name": "Middlebury Chapel",
+   "win": {
+    "w": 1.7,
+    "h": 5.6,
+    "fh": 11.3,
+    "sill": 3.4,
+    "bay": 4.3,
+    "type": 1
+   },
+   "parts": [
+    {
+     "box": [
+      -158.2,
+      -11.6,
+      0.9965,
+      -0.083,
+      30.4,
+      20.4
+     ],
+     "y": [
+      10.7,
+      22
+     ],
+     "ridge": 26.1,
+     "wall": "#e9e6de",
+     "roof": "#5a5d64",
+     "mat": "smooth",
+     "win": 1
+    },
+    {
+     "box": [
+      -173.4,
+      -10.2,
+      0.9965,
+      -0.083,
+      4,
+      10.4
+     ],
+     "y": [
+      10.7,
+      20
+     ],
+     "ridge": 21.5,
+     "shape": "hipped",
+     "wall": "#e9e6de",
+     "roof": "#5a5d64",
+     "mat": "smooth",
+     "win": 1
+    }
+   ],
+   "deco": [
+    {
+     "is": "portico",
+     "at": [
+      -143.05,
+      -12.9
+     ],
+     "on": 85.2,
+     "w": 20,
+     "d": 5.4,
+     "n": 6,
+     "h": 8.9,
+     "y": 0.75,
+     "pediment": 3.9,
+     "back": -2,
+     "r": 0.52
+    },
+    {
+     "is": "door",
+     "at": [
+      -143.0,
+      -12.9
+     ],
+     "on": 85.2,
+     "w": 2.2,
+     "h": 3.4,
+     "y": 0.75,
+     "kind": "arch",
+     "col": "#e9e6de"
+    },
+    {
+     "is": "door",
+     "at": [
+      -142.5,
+      -6.5
+     ],
+     "on": 85.2,
+     "w": 1.6,
+     "h": 3,
+     "y": 0.75,
+     "col": "#e9e6de"
+    },
+    {
+     "is": "door",
+     "at": [
+      -143.6,
+      -19.3
+     ],
+     "on": 85.2,
+     "w": 1.6,
+     "h": 3,
+     "y": 0.75,
+     "col": "#e9e6de"
+    },
+    {
+     "is": "cupola",
+     "at": [
+      -145.7,
+      -12.9
+     ],
+     "turn": -4.8,
+     "y": 12.6,
+     "tiers": [
       [
        3.3,
-       3.3,
-       27.6
+       5.6,
+       4
       ],
       [
        2.6,
-       2.6,
-       35.5
+       6.4,
+       4,
+       2.0
       ],
       [
-       1.9,
-       1.9,
-       40.6
+       1.95,
+       4.3,
+       8,
+       0.95
       ],
       [
        1.3,
-       1.3,
-       41.4
+       1.6,
+       8
       ]
      ],
-     52
-    ]
-   ],
-   "name": "Middlebury Chapel"
+     "cap": "spire",
+     "capH": 10.6,
+     "capCol": "#3f444c",
+     "pole": 1.6
+    }
+   ]
   },
   "w29123240": {
-   "wall": "#e0ddd4",
+   "wall": "#dddad1",
    "roof": "#5a5d64",
    "mat": "stone",
-   "name": "Voter Hall"
+   "name": "Voter Hall",
+   "win": {
+    "w": 1.3,
+    "h": 2.05,
+    "fh": 3.65,
+    "sill": 0.8,
+    "bay": 3.75,
+    "lift": 2.5,
+    "gh": 0.95,
+    "gsill": 0.9
+   },
+   "deco": [
+    {
+     "is": "chimney",
+     "at": [
+      1.0,
+      -113.9
+     ],
+     "turn": -7.0,
+     "w": 1.4,
+     "d": 2.2,
+     "y": [
+      15,
+      20
+     ],
+     "col": "#d9d5ca",
+     "brick": false
+    },
+    {
+     "is": "chimney",
+     "at": [
+      16.8,
+      -115.8
+     ],
+     "turn": -7.0,
+     "w": 1.4,
+     "d": 2.2,
+     "y": [
+      15,
+      20
+     ],
+     "col": "#d9d5ca",
+     "brick": false
+    },
+    {
+     "is": "door",
+     "on": 173,
+     "u": 0.5,
+     "kind": "columns",
+     "w": 1.9,
+     "h": 2.9,
+     "y": 2.3
+    },
+    {
+     "is": "door",
+     "on": 353,
+     "u": 0.5,
+     "kind": "columns",
+     "w": 1.9,
+     "h": 2.9,
+     "y": 2.3
+    },
+    {
+     "is": "band",
+     "y": 2.35,
+     "h": 0.3
+    },
+    {
+     "is": "band",
+     "y": 9.6,
+     "h": 0.25
+    }
+   ]
   },
   "w29123271": {
-   "wall": "#e0ddd4",
+   "wall": "#d5d2c8",
    "roof": "#5a5d64",
    "mat": "stone",
-   "name": "Warner Hall"
+   "name": "Warner Hall",
+   "win": {
+    "w": 2.1,
+    "h": 2.3,
+    "fh": 4.2,
+    "sill": 0.9,
+    "bay": 4.2,
+    "lift": 2.6,
+    "gh": 1.3,
+    "gsill": 0.7,
+    "type": 3
+   },
+   "deco": [
+    {
+     "is": "chimney",
+     "at": [
+      139.4,
+      -128.2
+     ],
+     "turn": -174.4,
+     "w": 1.2,
+     "d": 2.0,
+     "y": [
+      16,
+      20.5
+     ],
+     "col": "#c9b9a2",
+     "brick": false
+    },
+    {
+     "is": "chimney",
+     "at": [
+      127.5,
+      -129.4
+     ],
+     "turn": -174.4,
+     "w": 1.2,
+     "d": 2.0,
+     "y": [
+      16,
+      20.5
+     ],
+     "col": "#c9b9a2",
+     "brick": false
+    },
+    {
+     "is": "chimney",
+     "at": [
+      115.5,
+      -130.6
+     ],
+     "turn": -174.4,
+     "w": 1.2,
+     "d": 2.0,
+     "y": [
+      16,
+      20.5
+     ],
+     "col": "#c9b9a2",
+     "brick": false
+    },
+    {
+     "is": "door",
+     "on": 186,
+     "u": 0.5,
+     "kind": "columns",
+     "w": 2,
+     "h": 3,
+     "y": 1.6
+    },
+    {
+     "is": "band",
+     "y": 6.7,
+     "h": 0.35
+    },
+    {
+     "is": "band",
+     "y": 2.4,
+     "h": 0.25
+    }
+   ]
   },
   "w182803108": {
    "wall": "#d0c8b8",
    "roof": "#5a5d64",
    "mat": "stone",
-   "name": "Axinn"
+   "name": "Axinn",
+   "win": {
+    "w": 1.3,
+    "h": 2.1,
+    "fh": 3.7,
+    "sill": 0.8,
+    "bay": 3.4,
+    "type": 0
+   }
   },
   "w29123242": {
-   "wall": "#c9c4b8",
+   "wall": "#a9a79f",
    "roof": "#5a5d64",
    "mat": "stone",
-   "name": "Munroe Hall"
+   "name": "Munroe Hall",
+   "win": {
+    "w": 1.15,
+    "h": 1.9,
+    "fh": 3.65,
+    "sill": 0.85,
+    "bay": 3.1,
+    "lift": 2.5,
+    "gh": 1.3,
+    "gsill": 0.7
+   },
+   "deco": [
+    {
+     "is": "gable",
+     "on": 173,
+     "u": 0.5,
+     "w": 11.5,
+     "y": 13.5,
+     "rise": 3.2,
+     "d": 0.5,
+     "back": -7,
+     "oculus": 1,
+     "face": "#a9a79f"
+    },
+    {
+     "is": "gable",
+     "on": 353,
+     "u": 0.5,
+     "w": 11.5,
+     "y": 13.5,
+     "rise": 3.2,
+     "d": 0.5,
+     "back": -7,
+     "oculus": 1,
+     "face": "#a9a79f"
+    },
+    {
+     "is": "door",
+     "on": 173,
+     "u": 0.5,
+     "d": 0.5,
+     "kind": "arch",
+     "w": 1.7,
+     "h": 2.5,
+     "y": 2.4
+    },
+    {
+     "is": "door",
+     "on": 353,
+     "u": 0.5,
+     "d": 0.5,
+     "kind": "arch",
+     "w": 1.7,
+     "h": 2.5,
+     "y": 2.4
+    },
+    {
+     "is": "band",
+     "y": 2.2,
+     "h": 0.28
+    },
+    {
+     "is": "band",
+     "y": 9.6,
+     "h": 0.25
+    }
+   ]
   },
   "w29233116": {
-   "wall": "#c9c4b8",
+   "wall": "#a6a49c",
    "roof": "#5a5d64",
    "mat": "stone",
-   "name": "Gifford Hall"
+   "name": "Gifford Hall",
+   "towers": [],
+   "win": {
+    "w": 1.15,
+    "h": 1.75,
+    "fh": 3.305,
+    "sill": 0.75,
+    "bay": 2.75
+   },
+   "parts": [
+    {
+     "wall": "#a6a49c",
+     "mat": "stone",
+     "roof": "#777a78",
+     "win": 1,
+     "box": [
+      -157.3,
+      -98.6,
+      0.997,
+      -0.07,
+      22,
+      11.4
+     ],
+     "y": [
+      9.88,
+      23.2
+     ],
+     "ridge": 27.8,
+     "shape": "hipped"
+    },
+    {
+     "wall": "#a6a49c",
+     "mat": "stone",
+     "roof": "#777a78",
+     "win": 1,
+     "box": [
+      -153.4,
+      -61.9,
+      0.997,
+      -0.075,
+      21.9,
+      11.6
+     ],
+     "y": [
+      9.88,
+      23.2
+     ],
+     "ridge": 27.8,
+     "shape": "hipped"
+    },
+    {
+     "wall": "#a6a49c",
+     "mat": "stone",
+     "roof": "#777a78",
+     "win": 1,
+     "box": [
+      -155.6,
+      -80.2,
+      0.075,
+      0.997,
+      30,
+      13.6
+     ],
+     "y": [
+      9.88,
+      23.0
+     ],
+     "ridge": 27.6,
+     "shape": "gabled"
+    },
+    {
+     "wall": "#a6a49c",
+     "mat": "stone",
+     "roof": "#777a78",
+     "win": 1,
+     "box": [
+      -177,
+      -77.4,
+      0.997,
+      -0.07,
+      26,
+      11.9
+     ],
+     "y": [
+      9.88,
+      18
+     ],
+     "ridge": 22,
+     "shape": "hipped"
+    }
+   ],
+   "deco": [
+    {
+     "is": "cupola",
+     "at": [
+      -155.6,
+      -80.2
+     ],
+     "turn": -4,
+     "y": 16.72,
+     "tiers": [
+      [
+       1.9,
+       2.6,
+       4
+      ],
+      [
+       1.35,
+       3.0,
+       8,
+       0.75
+      ],
+      [
+       1.0,
+       0.7,
+       8
+      ]
+     ],
+     "cap": "dome",
+     "capH": 1.2,
+     "capCol": "#6d7a74",
+     "pole": 1.2
+    },
+    {
+     "is": "dormers",
+     "at": [
+      -148.8,
+      -80.7
+     ],
+     "on": 85.7,
+     "L": 26,
+     "n": 6,
+     "y": 13.57,
+     "w": 1.35,
+     "h": 1.25,
+     "back": 0.9,
+     "span": 0.84,
+     "kind": "gable"
+    },
+    {
+     "is": "dormers",
+     "at": [
+      -162.4,
+      -79.7
+     ],
+     "on": 265.7,
+     "L": 26,
+     "n": 6,
+     "y": 13.57,
+     "w": 1.35,
+     "h": 1.25,
+     "back": 0.9,
+     "span": 0.84,
+     "kind": "gable"
+    },
+    {
+     "is": "gable",
+     "at": [
+      -148.8,
+      -80.7
+     ],
+     "on": 85.7,
+     "w": 7,
+     "y": 13.22,
+     "rise": 1.9,
+     "d": 0.35,
+     "back": -4,
+     "face": "#a6a49c"
+    },
+    {
+     "is": "door",
+     "at": [
+      -148.8,
+      -80.7
+     ],
+     "on": 85.7,
+     "d": 0.35,
+     "kind": "columns",
+     "w": 1.9,
+     "h": 2.8,
+     "y": 0.5
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -164.5,
+      -98
+     ],
+     "turn": -4,
+     "w": 1.2,
+     "d": 2,
+     "y": [
+      16,
+      20.5
+     ],
+     "col": "#99968c",
+     "brick": false
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -161,
+      -61.3
+     ],
+     "turn": -4,
+     "w": 1.2,
+     "d": 2,
+     "y": [
+      16,
+      20.5
+     ],
+     "col": "#99968c",
+     "brick": false
+    }
+   ]
   },
   "w29232187": {
-   "wall": "#c9c4b8",
+   "wall": "#a19c92",
    "roof": "#5a5d64",
    "mat": "stone",
-   "name": "Forest Hall"
+   "name": "Forest Hall",
+   "win": {
+    "w": 1.15,
+    "h": 1.75,
+    "fh": 3.3,
+    "sill": 0.9,
+    "bay": 3.1,
+    "lift": 0.4
+   },
+   "deco": [
+    {
+     "is": "gable",
+     "on": 174,
+     "i": 0,
+     "u": 0.5,
+     "w": 8,
+     "y": 10.9,
+     "rise": 2.2,
+     "d": 0.35,
+     "back": -6,
+     "oculus": 1,
+     "face": "#a19c92"
+    },
+    {
+     "is": "gable",
+     "on": 354,
+     "i": 0,
+     "u": 0.5,
+     "w": 8,
+     "y": 10.9,
+     "rise": 2.2,
+     "d": 0.35,
+     "back": -6,
+     "oculus": 1,
+     "face": "#a19c92"
+    },
+    {
+     "is": "door",
+     "on": 174,
+     "i": 0,
+     "u": 0.5,
+     "kind": "arch",
+     "w": 1.7,
+     "h": 2.3,
+     "y": 0.6,
+     "d": 0.35
+    },
+    {
+     "is": "door",
+     "on": 354,
+     "i": 0,
+     "u": 0.5,
+     "kind": "arch",
+     "w": 1.7,
+     "h": 2.3,
+     "y": 0.6,
+     "d": 0.35
+    },
+    {
+     "is": "door",
+     "on": 84,
+     "i": 0,
+     "u": 0.5,
+     "kind": "arch",
+     "w": 1.7,
+     "h": 2.3,
+     "y": 0.6,
+     "d": 0
+    },
+    {
+     "is": "door",
+     "on": 264,
+     "i": 0,
+     "u": 0.5,
+     "kind": "arch",
+     "w": 1.7,
+     "h": 2.3,
+     "y": 0.6,
+     "d": 0
+    },
+    {
+     "is": "door",
+     "on": 264,
+     "i": 1,
+     "u": 0.5,
+     "kind": "arch",
+     "w": 1.7,
+     "h": 2.3,
+     "y": 0.6,
+     "d": 0
+    }
+   ]
   },
   "w29128574": {
-   "wall": "#c9c4b8",
+   "wall": "#9c978c",
    "roof": "#5a5d64",
    "mat": "stone",
-   "name": "Proctor Hall"
+   "name": "Proctor Hall",
+   "win": {
+    "w": 1.9,
+    "h": 1.5,
+    "fh": 3.5,
+    "sill": 1,
+    "bay": 3.7,
+    "type": 3
+   }
   },
   "w29128234": {
-   "wall": "#c9c4b8",
+   "wall": "#9c978c",
    "roof": "#5a5d64",
    "mat": "stone",
-   "name": "Stewart Hall"
+   "name": "Stewart Hall",
+   "win": {
+    "w": 2.1,
+    "h": 1.45,
+    "fh": 3.25,
+    "sill": 0.95,
+    "bay": 4.2,
+    "lift": 0.3,
+    "type": 3
+   },
+   "deco": [
+    {
+     "is": "door",
+     "on": 174,
+     "u": 0.7
+    },
+    {
+     "is": "door",
+     "on": 354,
+     "u": 0.3
+    }
+   ]
   },
   "w29233155": {
-   "wall": "#e6e3da",
+   "wall": "#d8d4c8",
    "roof": "#5a5d64",
    "mat": "smooth",
-   "name": "Hepburn Hall"
+   "name": "Hepburn Hall",
+   "towers": [],
+   "win": {
+    "w": 1.15,
+    "h": 1.75,
+    "fh": 3.0925000000000002,
+    "sill": 0.75,
+    "bay": 2.75
+   },
+   "parts": [
+    {
+     "wall": "#d8d4c8",
+     "mat": "smooth",
+     "roof": "#83827c",
+     "win": 1,
+     "box": [
+      -142.5,
+      36.8,
+      0.998,
+      -0.056,
+      21.6,
+      11.7
+     ],
+     "y": [
+      10.93,
+      23.4
+     ],
+     "ridge": 27.2,
+     "shape": "hipped"
+    },
+    {
+     "wall": "#d8d4c8",
+     "mat": "smooth",
+     "roof": "#83827c",
+     "win": 1,
+     "box": [
+      -138.7,
+      73.5,
+      0.998,
+      -0.054,
+      22.4,
+      11.4
+     ],
+     "y": [
+      10.93,
+      23.4
+     ],
+     "ridge": 27.2,
+     "shape": "hipped"
+    },
+    {
+     "wall": "#d8d4c8",
+     "mat": "smooth",
+     "roof": "#83827c",
+     "win": 1,
+     "box": [
+      -140.9,
+      55.2,
+      0.055,
+      0.998,
+      30,
+      13.2
+     ],
+     "y": [
+      10.93,
+      23.2
+     ],
+     "ridge": 27.0,
+     "shape": "gabled"
+    },
+    {
+     "wall": "#d8d4c8",
+     "mat": "smooth",
+     "roof": "#83827c",
+     "win": 1,
+     "box": [
+      -160.5,
+      57.4,
+      0.998,
+      -0.06,
+      28,
+      12.2
+     ],
+     "y": [
+      10.93,
+      17.7
+     ],
+     "ridge": 20.9,
+     "shape": "hipped"
+    }
+   ],
+   "deco": [
+    {
+     "is": "cupola",
+     "at": [
+      -140.9,
+      55.2
+     ],
+     "turn": -4,
+     "y": 15.07,
+     "tiers": [
+      [
+       1.9,
+       2.6,
+       4
+      ],
+      [
+       1.35,
+       3.0,
+       8,
+       0.75
+      ],
+      [
+       1.0,
+       0.7,
+       8
+      ]
+     ],
+     "cap": "dome",
+     "capH": 1.2,
+     "capCol": "#6d7a74",
+     "pole": 1.2
+    },
+    {
+     "is": "dormers",
+     "at": [
+      -134.25,
+      54.8
+     ],
+     "on": 87,
+     "L": 26,
+     "n": 6,
+     "y": 12.72,
+     "w": 1.35,
+     "h": 1.25,
+     "back": 0.9,
+     "span": 0.84,
+     "kind": "arch"
+    },
+    {
+     "is": "dormers",
+     "at": [
+      -147.55,
+      55.6
+     ],
+     "on": 267,
+     "L": 26,
+     "n": 6,
+     "y": 12.72,
+     "w": 1.35,
+     "h": 1.25,
+     "back": 0.9,
+     "span": 0.84,
+     "kind": "arch"
+    },
+    {
+     "is": "gable",
+     "at": [
+      -134.25,
+      54.8
+     ],
+     "on": 87,
+     "w": 7,
+     "y": 12.370000000000001,
+     "rise": 1.9,
+     "d": 0.35,
+     "back": -4,
+     "face": "#d8d4c8"
+    },
+    {
+     "is": "door",
+     "at": [
+      -134.25,
+      54.8
+     ],
+     "on": 87,
+     "d": 0.35,
+     "kind": "columns",
+     "w": 1.9,
+     "h": 2.8,
+     "y": 0.5
+    }
+   ]
   },
   "w29127674": {
-   "wall": "#bdbab2",
+   "wall": "#c9c6bb",
    "roof": "#5f7f74",
    "mat": "stone",
-   "name": "McCullough Student Center"
+   "name": "McCullough Student Center",
+   "win": {
+    "w": 1.7,
+    "h": 3.0,
+    "fh": 5.6,
+    "sill": 0.7,
+    "bay": 3.7,
+    "lift": 3.4,
+    "gh": 1.3,
+    "gsill": 1.2,
+    "type": 1
+   },
+   "deco": [
+    {
+     "is": "cupola",
+     "at": [
+      -18.5,
+      67
+     ],
+     "turn": 0,
+     "y": 14.6,
+     "tiers": [
+      [
+       1.3,
+       1.0,
+       4
+      ],
+      [
+       1.0,
+       1.7,
+       8,
+       0.55
+      ]
+     ],
+     "cap": "dome",
+     "capH": 1.0,
+     "capCol": "#6f9a8b"
+    },
+    {
+     "is": "door",
+     "on": 356,
+     "u": 0.5,
+     "kind": "arch",
+     "w": 2.0,
+     "h": 2.8,
+     "y": 0.8
+    }
+   ]
   },
   "w29123159": {
    "wall": "#c4beb2",
@@ -191,7 +1439,8 @@
      ],
      "wall": "#e6e3da",
      "roof": "#f1eee8",
-     "mat": "stone"
+     "mat": "stone",
+     "win": 1
     },
     {
      "c": [
@@ -566,15 +1815,35 @@
      ],
      "wall": "#e6e3da",
      "roof": "#f1eee8",
-     "mat": "stone"
+     "mat": "stone",
+     "win": 1
     }
-   ]
+   ],
+   "win": {
+    "w": 1.5,
+    "h": 2.2,
+    "fh": 4.3,
+    "sill": 1.0,
+    "bay": 3.6,
+    "lift": 6.6,
+    "gh": 0,
+    "type": 4
+   }
   },
   "w29126517": {
    "wall": "#e4e0d6",
    "roof": "#50555e",
    "mat": "stone",
-   "name": "McCardell Bicentennial"
+   "name": "McCardell Bicentennial Hall",
+   "win": {
+    "w": 1.5,
+    "h": 1.9,
+    "fh": 4.3,
+    "sill": 1.1,
+    "bay": 3.7,
+    "type": 4
+   },
+   "cornice": "#d6d2c7"
   },
   "w372279551": {
    "wall": "#d2cec4",
@@ -759,7 +2028,8 @@
      "ridge": 20.5,
      "wall": "#bdb3a0",
      "roof": "#a3adae",
-     "mat": "stone"
+     "mat": "stone",
+     "win": 1
     },
     {
      "box": [
@@ -777,7 +2047,8 @@
      "ridge": 20.5,
      "wall": "#bdb3a0",
      "roof": "#a3adae",
-     "mat": "stone"
+     "mat": "stone",
+     "win": 1
     },
     {
      "poly": [
@@ -851,32 +2122,79 @@
      "wall": "#bdb3a0",
      "mat": "smooth"
     }
-   ]
+   ],
+   "win": {
+    "w": 1.05,
+    "h": 1.75,
+    "fh": 3.1,
+    "sill": 0.8,
+    "bay": 2.7
+   }
   },
   "w29233401": {
    "wall": "#b5a68c",
    "mat": "stone",
-   "name": "LaForce Hall"
+   "name": "LaForce Hall",
+   "win": {
+    "w": 1.15,
+    "h": 1.6,
+    "fh": 2.95,
+    "sill": 0.85,
+    "bay": 3.0,
+    "type": 2
+   }
   },
   "w744144199": {
    "wall": "#b5a68c",
    "mat": "stone",
-   "name": "Milliken Hall"
+   "name": "Milliken Hall",
+   "win": {
+    "w": 1.15,
+    "h": 1.6,
+    "fh": 2.95,
+    "sill": 0.85,
+    "bay": 3.0,
+    "type": 2
+   }
   },
   "w29233543": {
    "wall": "#b5a68c",
    "mat": "stone",
-   "name": "Kelly Hall"
+   "name": "Kelly Hall",
+   "win": {
+    "w": 1.15,
+    "h": 1.6,
+    "fh": 2.95,
+    "sill": 0.85,
+    "bay": 3.0,
+    "type": 2
+   }
   },
   "w29127386": {
    "wall": "#b5a68c",
    "mat": "stone",
-   "name": "Hadley Hall"
+   "name": "Hadley Hall",
+   "win": {
+    "w": 1.15,
+    "h": 1.6,
+    "fh": 2.95,
+    "sill": 0.85,
+    "bay": 3.0,
+    "type": 2
+   }
   },
   "w275558942": {
    "wall": "#b5a68c",
    "mat": "stone",
-   "name": "Lang Hall"
+   "name": "Lang Hall",
+   "win": {
+    "w": 1.15,
+    "h": 1.6,
+    "fh": 2.95,
+    "sill": 0.85,
+    "bay": 3.0,
+    "type": 2
+   }
   },
   "w273373996": {
    "wall": "#b5a68c",
@@ -886,17 +2204,934 @@
   "w744144198": {
    "wall": "#efece4",
    "mat": "smooth",
-   "name": "Ross Tower"
+   "name": "Ross Tower",
+   "win": {
+    "w": 1.15,
+    "h": 1.6,
+    "fh": 2.95,
+    "sill": 0.85,
+    "bay": 3.0,
+    "type": 2
+   }
   },
   "w29639940": {
    "wall": "#f3f2ee",
    "mat": "clapboard",
-   "name": "Franklin Environmental"
+   "name": "Franklin Environmental",
+   "win": {
+    "w": 1.0,
+    "h": 1.75,
+    "fh": 3.2,
+    "sill": 0.8,
+    "bay": 2.9,
+    "type": 3
+   }
   },
   "w29233715": {
    "wall": "#c9ccca",
    "mat": "glass",
    "name": "Atwater Dining Hall"
+  },
+  "w29233448": {
+   "name": "Pearsons Hall",
+   "wall": "#dddad1",
+   "mat": "stone",
+   "win": {
+    "w": 1.2,
+    "h": 1.9,
+    "fh": 3.75,
+    "sill": 0.85,
+    "bay": 3.45,
+    "lift": 4.7,
+    "gh": 2.3,
+    "gsill": 1.7,
+    "gtype": 1
+   },
+   "deco": [
+    {
+     "is": "chimney",
+     "at": [
+      -259.0,
+      -244.1
+     ],
+     "turn": 79.9,
+     "w": 1.5,
+     "d": 2.4,
+     "y": [
+      14,
+      20.5
+     ],
+     "col": "#d2cdc0",
+     "brick": false
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -255.7,
+      -225.4
+     ],
+     "turn": 79.9,
+     "w": 1.5,
+     "d": 2.4,
+     "y": [
+      14,
+      20.5
+     ],
+     "col": "#d2cdc0",
+     "brick": false
+    },
+    {
+     "is": "gable",
+     "on": 80,
+     "u": 0.5,
+     "w": 8,
+     "y": 12.4,
+     "rise": 2.4,
+     "d": 0.45,
+     "back": -5,
+     "face": "#dddad1"
+    },
+    {
+     "is": "door",
+     "on": 80,
+     "u": 0.5,
+     "d": 0.45,
+     "kind": "columns",
+     "w": 1.8,
+     "h": 2.9,
+     "y": 1.3
+    },
+    {
+     "is": "dormers",
+     "on": 80,
+     "n": 2,
+     "span": 0.32,
+     "y": 13.1,
+     "w": 1.6,
+     "h": 1.4,
+     "back": 1.1
+    },
+    {
+     "is": "dormers",
+     "on": 80,
+     "n": 2,
+     "span": 0.78,
+     "y": 13.1,
+     "w": 1.6,
+     "h": 1.4,
+     "back": 1.1
+    },
+    {
+     "is": "gable",
+     "on": 260,
+     "u": 0.5,
+     "w": 8,
+     "y": 12.4,
+     "rise": 2.4,
+     "d": 0.45,
+     "back": -5,
+     "face": "#dddad1"
+    },
+    {
+     "is": "door",
+     "on": 260,
+     "u": 0.5,
+     "d": 0.45,
+     "kind": "columns",
+     "w": 1.8,
+     "h": 2.9,
+     "y": 1.3
+    },
+    {
+     "is": "dormers",
+     "on": 260,
+     "n": 2,
+     "span": 0.32,
+     "y": 13.1,
+     "w": 1.6,
+     "h": 1.4,
+     "back": 1.1
+    },
+    {
+     "is": "dormers",
+     "on": 260,
+     "n": 2,
+     "span": 0.78,
+     "y": 13.1,
+     "w": 1.6,
+     "h": 1.4,
+     "back": 1.1
+    },
+    {
+     "is": "band",
+     "y": 4.5,
+     "h": 0.3
+    }
+   ]
+  },
+  "w29125871": {
+   "name": "Le Château",
+   "wall": "#ddd2bb",
+   "mat": "smooth",
+   "roof": "#7f827f",
+   "oneRoof": 1,
+   "win": {
+    "w": 1.15,
+    "h": 2.3,
+    "fh": 4.1,
+    "sill": 0.7,
+    "bay": 2.9,
+    "type": 3
+   },
+   "deco": [
+    {
+     "is": "cupola",
+     "at": [
+      -63.4,
+      -383.2
+     ],
+     "y": -1,
+     "col": "#ddd2bb",
+     "tiers": [
+      [
+       1.7,
+       11.5,
+       12
+      ]
+     ],
+     "cap": "spire",
+     "capH": 6.2,
+     "capCol": "#6f7370",
+     "pole": 1
+    },
+    {
+     "is": "cupola",
+     "at": [
+      -83.3,
+      -380.6
+     ],
+     "y": -1,
+     "col": "#ddd2bb",
+     "tiers": [
+      [
+       1.7,
+       11.5,
+       12
+      ]
+     ],
+     "cap": "spire",
+     "capH": 6.2,
+     "capCol": "#6f7370",
+     "pole": 1
+    },
+    {
+     "is": "dormers",
+     "at": [
+      -73.4,
+      -382.6
+     ],
+     "on": 174,
+     "L": 17,
+     "n": 5,
+     "y": 9.2,
+     "w": 1.4,
+     "h": 2.0,
+     "back": 0.9,
+     "span": 0.8,
+     "kind": "gable",
+     "deep": 2
+    },
+    {
+     "is": "door",
+     "at": [
+      -73.4,
+      -382.2
+     ],
+     "on": 174,
+     "kind": "arch",
+     "w": 1.8,
+     "h": 2.6,
+     "y": 0.4
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -93.4,
+      -387.7
+     ],
+     "turn": -6.7,
+     "w": 1.3,
+     "d": 1.8,
+     "y": [
+      8,
+      16
+     ],
+     "col": "#8a6a58"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -70.4,
+      -389.4
+     ],
+     "turn": -6.7,
+     "w": 1.6,
+     "d": 1.2,
+     "y": [
+      12,
+      17.5
+     ],
+     "col": "#8a6a58"
+    }
+   ]
+  },
+  "w29125646": {
+   "name": "Wright Memorial Theatre",
+   "wall": "#a19d94",
+   "mat": "stone",
+   "win": {
+    "w": 1.2,
+    "h": 1.9,
+    "fh": 5,
+    "sill": 1.0,
+    "bay": 3.6
+   },
+   "deco": [
+    {
+     "is": "portico",
+     "at": [
+      -10.2,
+      -327.9
+     ],
+     "on": 258.8,
+     "w": 10.5,
+     "d": 3.4,
+     "n": 4,
+     "h": 6.2,
+     "y": 0.6,
+     "pediment": 2.3,
+     "back": -6
+    },
+    {
+     "is": "door",
+     "at": [
+      -10.2,
+      -327.9
+     ],
+     "on": 258.8,
+     "w": 1.9,
+     "h": 3.2,
+     "y": 0.6,
+     "col": "#e9e6de"
+    }
+   ]
+  },
+  "w29127613": {
+   "name": "Alexander Twilight Hall",
+   "wall": "#77503f",
+   "mat": "brick",
+   "win": {
+    "w": 1.0,
+    "h": 2.25,
+    "fh": 4.1,
+    "sill": 0.95,
+    "bay": 3.1,
+    "lift": 0.6,
+    "type": 3
+   },
+   "deco": [
+    {
+     "is": "door",
+     "on": 258,
+     "u": 0.5,
+     "kind": "arch",
+     "w": 1.7,
+     "h": 2.6,
+     "y": 0.8
+    },
+    {
+     "is": "door",
+     "on": 78,
+     "u": 0.5,
+     "kind": "arch",
+     "w": 1.7,
+     "h": 2.6,
+     "y": 0.8
+    },
+    {
+     "is": "band",
+     "y": 4.4,
+     "h": 0.22,
+     "col": "#805a48"
+    }
+   ]
+  },
+  "w29232192": {
+   "name": "Carr Hall",
+   "wall": "#a5a29a",
+   "mat": "stone",
+   "win": {
+    "w": 1.15,
+    "h": 1.55,
+    "fh": 3.2,
+    "sill": 0.9,
+    "bay": 3.6,
+    "lift": 0.9
+   },
+   "deco": [
+    {
+     "is": "chimney",
+     "at": [
+      -117.3,
+      -174.2
+     ],
+     "turn": -8.9,
+     "w": 1.2,
+     "d": 1.7,
+     "y": [
+      9,
+      12.6
+     ],
+     "col": "#a5a29a",
+     "brick": false
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -116.6,
+      -170.3
+     ],
+     "turn": -8.9,
+     "w": 1.2,
+     "d": 1.7,
+     "y": [
+      9,
+      12.6
+     ],
+     "col": "#a5a29a",
+     "brick": false
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -93.0,
+      -178.0
+     ],
+     "turn": -8.9,
+     "w": 1.2,
+     "d": 1.7,
+     "y": [
+      9,
+      12.6
+     ],
+     "col": "#a5a29a",
+     "brick": false
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -92.3,
+      -174.1
+     ],
+     "turn": -8.9,
+     "w": 1.2,
+     "d": 1.7,
+     "y": [
+      9,
+      12.6
+     ],
+     "col": "#a5a29a",
+     "brick": false
+    },
+    {
+     "is": "door",
+     "on": 171,
+     "u": 0.5,
+     "kind": "columns",
+     "y": 0.9
+    },
+    {
+     "is": "door",
+     "on": 351,
+     "u": 0.5,
+     "kind": "columns",
+     "y": 0.9
+    }
+   ]
+  },
+  "w29124918": {
+   "name": "Battell Hall",
+   "wall": "#a8a296",
+   "mat": "stone",
+   "roof": "#7d8a80",
+   "towers": [],
+   "win": {
+    "w": 1.25,
+    "h": 1.45,
+    "fh": 3.1,
+    "sill": 0.9,
+    "bay": 3.5,
+    "lift": 0.4
+   },
+   "deco": [
+    {
+     "is": "quoins",
+     "y": [
+      0.3,
+      6.4
+     ]
+    },
+    {
+     "is": "cupola",
+     "at": [
+      -75.6,
+      -258.3
+     ],
+     "turn": -8,
+     "y": 12.6,
+     "tiers": [
+      [
+       1.6,
+       2.2,
+       4
+      ],
+      [
+       1.05,
+       1.9,
+       8,
+       0.55
+      ]
+     ],
+     "cap": "dome",
+     "capH": 1.1,
+     "capCol": "#6d7a74"
+    },
+    {
+     "is": "gable",
+     "on": 82,
+     "u": 0.15,
+     "w": 6.4,
+     "y": 6.5,
+     "rise": 1.9,
+     "d": 0.9,
+     "back": -4,
+     "quoins": 1,
+     "wall": "#efece4",
+     "oculus": 1
+    },
+    {
+     "is": "door",
+     "on": 82,
+     "u": 0.15,
+     "d": 0.9,
+     "kind": "columns",
+     "w": 1.4,
+     "h": 2.4,
+     "y": 0.7
+    },
+    {
+     "is": "gable",
+     "on": 82,
+     "u": 0.5,
+     "w": 6.4,
+     "y": 9.9,
+     "rise": 1.9,
+     "d": 0.9,
+     "back": -4,
+     "quoins": 1,
+     "wall": "#efece4",
+     "oculus": 1
+    },
+    {
+     "is": "door",
+     "on": 82,
+     "u": 0.5,
+     "d": 0.9,
+     "kind": "columns",
+     "w": 1.4,
+     "h": 2.4,
+     "y": 0.7
+    },
+    {
+     "is": "gable",
+     "on": 82,
+     "u": 0.85,
+     "w": 6.4,
+     "y": 6.5,
+     "rise": 1.9,
+     "d": 0.9,
+     "back": -4,
+     "quoins": 1,
+     "wall": "#efece4",
+     "oculus": 1
+    },
+    {
+     "is": "door",
+     "on": 82,
+     "u": 0.85,
+     "d": 0.9,
+     "kind": "columns",
+     "w": 1.4,
+     "h": 2.4,
+     "y": 0.7
+    }
+   ]
+  },
+  "w29125812": {
+   "name": "Allen Hall",
+   "wall": "#84808a",
+   "mat": "stone",
+   "win": {
+    "w": 1.7,
+    "h": 1.3,
+    "fh": 3.1,
+    "sill": 1,
+    "bay": 3.6,
+    "type": 3
+   }
+  },
+  "w29125513": {
+   "name": "Johnson Memorial Building",
+   "wall": "#b3aea2",
+   "mat": "stone",
+   "cornice": "#77736b",
+   "win": {
+    "w": 1.7,
+    "h": 3.0,
+    "fh": 4.6,
+    "sill": 0.8,
+    "bay": 5.2,
+    "type": 4
+   }
+  },
+  "w29233795": {
+   "name": "Sunderland Language Center",
+   "wall": "#9f9b92",
+   "mat": "stone",
+   "win": {
+    "w": 1.3,
+    "h": 1.6,
+    "fh": 3.4,
+    "sill": 0.95,
+    "bay": 3.1,
+    "lift": 0.3
+   }
+  },
+  "w29233652": {
+   "name": "Coffrin Hall",
+   "wall": "#b1aa9c",
+   "mat": "stone",
+   "win": {
+    "w": 1.1,
+    "h": 1.55,
+    "fh": 3.0,
+    "sill": 0.9,
+    "bay": 2.9,
+    "type": 2
+   }
+  },
+  "w275558971": {
+   "name": "Atwater B",
+   "wall": "#dcd8cd",
+   "mat": "smooth",
+   "towers": [],
+   "win": {
+    "w": 1.25,
+    "h": 2.0,
+    "fh": 3.2,
+    "sill": 0.6,
+    "bay": 2.9,
+    "type": 2
+   },
+   "deco": [
+    {
+     "is": "chimney",
+     "at": [
+      -85.4,
+      -512.9
+     ],
+     "turn": 79.4,
+     "w": 1.2,
+     "d": 2.2,
+     "y": [
+      15.080000000000002,
+      18.98
+     ],
+     "col": "#86534a"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -83.4,
+      -502.4
+     ],
+     "turn": 79.4,
+     "w": 1.2,
+     "d": 2.2,
+     "y": [
+      15.080000000000002,
+      18.98
+     ],
+     "col": "#86534a"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -81.5,
+      -491.9
+     ],
+     "turn": 79.4,
+     "w": 1.2,
+     "d": 2.2,
+     "y": [
+      15.080000000000002,
+      18.98
+     ],
+     "col": "#86534a"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -79.5,
+      -481.5
+     ],
+     "turn": 79.4,
+     "w": 1.2,
+     "d": 2.2,
+     "y": [
+      15.080000000000002,
+      18.98
+     ],
+     "col": "#86534a"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -77.6,
+      -471.0
+     ],
+     "turn": 79.4,
+     "w": 1.2,
+     "d": 2.2,
+     "y": [
+      15.080000000000002,
+      18.98
+     ],
+     "col": "#86534a"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -75.6,
+      -460.5
+     ],
+     "turn": 79.4,
+     "w": 1.2,
+     "d": 2.2,
+     "y": [
+      15.080000000000002,
+      18.98
+     ],
+     "col": "#86534a"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -73.7,
+      -450.1
+     ],
+     "turn": 79.4,
+     "w": 1.2,
+     "d": 2.2,
+     "y": [
+      15.080000000000002,
+      18.98
+     ],
+     "col": "#86534a"
+    }
+   ]
+  },
+  "w275558972": {
+   "name": "Atwater A",
+   "wall": "#dcd8cd",
+   "mat": "smooth",
+   "towers": [],
+   "win": {
+    "w": 1.25,
+    "h": 2.0,
+    "fh": 3.2,
+    "sill": 0.6,
+    "bay": 2.9,
+    "type": 2
+   },
+   "deco": [
+    {
+     "is": "chimney",
+     "at": [
+      -123.5,
+      -488.2
+     ],
+     "turn": -106.6,
+     "w": 1.2,
+     "d": 2.2,
+     "y": [
+      18.540000000000003,
+      22.44
+     ],
+     "col": "#86534a"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -126.4,
+      -498.0
+     ],
+     "turn": -106.6,
+     "w": 1.2,
+     "d": 2.2,
+     "y": [
+      18.540000000000003,
+      22.44
+     ],
+     "col": "#86534a"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -129.4,
+      -507.8
+     ],
+     "turn": -106.6,
+     "w": 1.2,
+     "d": 2.2,
+     "y": [
+      18.540000000000003,
+      22.44
+     ],
+     "col": "#86534a"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -132.3,
+      -517.7
+     ],
+     "turn": -106.6,
+     "w": 1.2,
+     "d": 2.2,
+     "y": [
+      18.540000000000003,
+      22.44
+     ],
+     "col": "#86534a"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -135.2,
+      -527.5
+     ],
+     "turn": -106.6,
+     "w": 1.2,
+     "d": 2.2,
+     "y": [
+      18.540000000000003,
+      22.44
+     ],
+     "col": "#86534a"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -138.2,
+      -537.3
+     ],
+     "turn": -106.6,
+     "w": 1.2,
+     "d": 2.2,
+     "y": [
+      18.540000000000003,
+      22.44
+     ],
+     "col": "#86534a"
+    },
+    {
+     "is": "chimney",
+     "at": [
+      -141.1,
+      -547.2
+     ],
+     "turn": -106.6,
+     "w": 1.2,
+     "d": 2.2,
+     "y": [
+      18.540000000000003,
+      22.44
+     ],
+     "col": "#86534a"
+    }
+   ]
+  },
+  "w275558970": {
+   "name": "Freeman International Center",
+   "wall": "#a29d92",
+   "mat": "stone",
+   "win": {
+    "w": 1.8,
+    "h": 1.9,
+    "fh": 3.6,
+    "sill": 0.8,
+    "bay": 4,
+    "type": 4
+   },
+   "cornice": "#6f6a62"
+  },
+  "w29233771": {
+   "name": "Adirondack House",
+   "wall": "#eceae3",
+   "mat": "clapboard",
+   "win": {
+    "w": 1.0,
+    "h": 1.8,
+    "fh": 3.3,
+    "sill": 0.8,
+    "bay": 2.7,
+    "type": 3
+   },
+   "deco": [
+    {
+     "is": "porch",
+     "on": 84,
+     "u": 0.5,
+     "w": 9
+    }
+   ]
+  },
+  "w273374015": {
+   "name": "Robert A. Jones House",
+   "wall": "#8f8474",
+   "mat": "clapboard",
+   "win": {
+    "w": 1.6,
+    "h": 1.5,
+    "fh": 3.4,
+    "sill": 0.9,
+    "bay": 3.2,
+    "type": 0
+   }
+  },
+  "w372924626": {
+   "name": "Jewett House",
+   "wall": "#efede6",
+   "mat": "clapboard",
+   "win": {
+    "w": 0.95,
+    "h": 1.8,
+    "fh": 3.3,
+    "sill": 0.8,
+    "bay": 2.6,
+    "type": 3
+   }
   }
  },
  "fields": [

@@ -2,6 +2,7 @@
 // reads: A, fine, ~70 m around you; B, coarse, ~420 m around you; P, just the panther, redrawn every frame. A and B are
 // redrawn only when you have moved far enough or something changed, so standing still costs nothing.
 import * as THREE from 'three';
+import { Q } from './quality.js';
 import { U, noShadow } from './look.js';
 
 export function createShadows({ renderer, scene, hide, player, onPass }) {
@@ -10,7 +11,7 @@ export function createShadows({ renderer, scene, hide, player, onPass }) {
     t.depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
     return { t, radius, depth, size, cam: new THREE.OrthographicCamera(-radius, radius, radius, -radius, 0, depth * 2), at: new THREE.Vector3(1e9, 0, 0) };
   };
-  const A = make(2048, 70, 260), B = make(2048, 420, 700), P = make(512, 3, 8), right = new THREE.Vector3(), up = new THREE.Vector3();
+  const A = make(Q.shadow, 70, 260), B = make(Q.shadow, 420, 700), P = make(512, 3, 8), right = new THREE.Vector3(), up = new THREE.Vector3();
 
   function draw(m, centre, uTex, uMat, only) {
     const c = m.cam, s = U.uSunDir.value, step = 2 * m.radius / m.size;

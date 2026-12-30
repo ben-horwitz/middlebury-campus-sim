@@ -5,6 +5,7 @@
 // repeats exactly that: bilinear at the four lattice corners, then the triangle the point falls in. So the player,
 // trees and building pads sit on the drawn surface, never floating or sinking.
 import * as THREE from 'three';
+import { Q } from './quality.js';
 import { U, COMMON, LIGHT, FOG } from './look.js';
 
 export function makeHeightField(t) {
@@ -107,7 +108,7 @@ export function buildTerrain(field, ground, apron) {
 
 // Grass: 14,000 small tufts in a square that wraps around the camera. All of it happens in the vertex shader.
 export function buildGrass() {
-  const SIDE = 34, N = 14000, blade = [], tint = [];
+  const SIDE = 34, N = Q.grass, blade = [], tint = [];
   for (let b = 0; b < 5; b++) { const a = b * 2.4, r = 0.03 + 0.012 * b, w = 0.008, x = Math.cos(a) * r, z = Math.sin(a) * r, lean = 0.03 + 0.012 * b; blade.push(x - Math.sin(a) * w, 0, z + Math.cos(a) * w, x + Math.sin(a) * w, 0, z - Math.cos(a) * w, x + Math.cos(a) * lean, 0.055 + 0.012 * ((b * 3) % 4), z + Math.sin(a) * lean); tint.push(0, 0, 1); }
   const g = new THREE.InstancedBufferGeometry(); g.instanceCount = N; g.setAttribute('position', new THREE.Float32BufferAttribute(blade, 3)); g.setAttribute('aTip', new THREE.Float32BufferAttribute(tint, 1));
   const s = new Float32Array(N * 4); for (let i = 0; i < s.length; i++) s[i] = Math.random(); g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(s, 4));

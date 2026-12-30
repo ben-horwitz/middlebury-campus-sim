@@ -9,6 +9,7 @@
 // Weather. While it snows the depth grows (sped up: about a centimetre every eight seconds), old tracks soften and
 // fill, and the plows come round once the paths have collected 6 cm. In fall the same particles are drifting leaves.
 import * as THREE from 'three';
+import { Q } from './quality.js';
 import { U, COMMON, LIGHT, FOG, NOISE, noiseData } from './look.js';
 import { groundUniforms, GROUND, SURFACE } from './terrain.js';
 
@@ -60,7 +61,7 @@ export function createSnow({ field, ground, heightAt }) {
   function soften(n) { for (let i = 0; i < data.length; i++) { const v = data[i]; if (v > ZERO) data[i] = Math.max(ZERO, v - n - ((v - ZERO) >> 4)); else if (v < ZERO) data[i] = Math.min(ZERO, v + n); } tex.needsUpdate = true; }
 
   // ---- the fine snow surface
-  const Q = 240, S = 0.2, g = new THREE.PlaneGeometry(Q * S, Q * S, Q, Q).rotateX(-Math.PI / 2); g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  const SIDE = 240, S = 0.2, g = new THREE.PlaneGeometry(SIDE * S, SIDE * S, SIDE, SIDE).rotateX(-Math.PI / 2); g.deleteAttribute('normal'); g.deleteAttribute('uv');
   const uAt = { value: new THREE.Vector2() }, uTrail = { value: tex };
   const surface = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { ...U, ...groundUniforms, uAt, uTrail },
@@ -81,7 +82,7 @@ export function createSnow({ field, ground, heightAt }) {
   surface.frustumCulled = false; surface.visible = false; surface.name = 'snow';
 
   // ---- what falls: 9000 points in a box that wraps around the camera (snow, or a few big leaves), and kicked-up powder
-  const F = 9000, seeds = new Float32Array(F * 4); for (let i = 0; i < seeds.length; i++) seeds[i] = Math.random();
+  const F = Q.flakes, seeds = new Float32Array(F * 4); for (let i = 0; i < seeds.length; i++) seeds[i] = Math.random();
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(F * 3), 3)); fg.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
   const uShare = { value: 0 }, uPx = { value: 800 };
   const flakes = new THREE.Points(fg, new THREE.ShaderMaterial({

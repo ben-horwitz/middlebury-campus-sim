@@ -13,6 +13,8 @@ import { buildSky, buildHorizon } from './sky.js';
 import { createShadows } from './shadows.js';
 import { createSnow } from './snow.js';
 import { U, SEASONS, setSeason, setWeather } from './look.js';
+import { createTouch } from './touch.js';
+import { Q, TOUCH } from './quality.js';
 import { createPlayer } from './player.js';
 import { installDebug } from './debug.js';
 import { LANDMARKS, buildLandmarks } from './landmarks/index.js';
@@ -51,10 +53,11 @@ async function main() {
   if (style) for (const b of data.buildings) { const { name: _, ...s } = style.buildings[b.id] || {}; b.style = s; if (s.towers) b.towers = s.towers; }
   const credits = [...(data.credits || []), ...(horizon?.credit ? [horizon.credit] : [])];
   $('credit-more').textContent = credits.filter(c => !c.includes('OpenStreetMap')).map(c => ` · ${c}`).join(''); // the OSM credit is always in the HTML
+  $('credit-open').addEventListener('click', () => { const on = $('credit').classList.toggle('open'); $('credit-open').setAttribute('aria-expanded', String(on)); $('credit-open').textContent = on ? 'Close' : 'More credits'; });
   const slow = setTimeout(() => bar(0.6, 'Still building: big campuses take a while'), 12000);
 
   const renderer = new THREE.WebGLRenderer({ canvas, context: canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' }) }); // opaque: leaf edges use alpha for coverage only
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pixels));
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
 
   bar(0.45, 'Buildings'); await tick();
@@ -71,10 +74,11 @@ async function main() {
   const trees = buildTrees(pts, heightAt, renderer), sky = buildSky(), far = horizon && buildHorizon(horizon);
   const snow = createSnow({ field, ground, heightAt });
   scene.add(sky.mesh, terrain, buildings.group, landmarks.group, trees.group, grass, ...snow.group); if (far) scene.add(far);
+  for (const [x, z, h, k] of pts) { const y = heightAt(x, z); buildings.solids.addTrunk(x, z, Math.min(0.55, 0.05 + h * 0.016) * (k === 'p' ? 0.9 : 1), y - 1, y + h * 0.5); } // about as thick as they are drawn
   bar(0.9, 'Light'); await tick();
 
-  const player = createPlayer({ camera, dom: canvas, heightAt, buildings, snow });
-  scene.add(player.rig);
+  const player = createPlayer({ camera, dom: canvas, heightAt, solids: buildings.solids, snow });
+  scene.add(player.rig); const touch = createTouch({ dom: canvas, player }); if (TOUCH) document.body.classList.add('touch');
   const shadows = createShadows({ renderer, scene, player: player.rig, onPass: trees.forShadow, hide: [sky.mesh, terrain, grass, ...snow.group, ...(far ? [far] : [])] });
 
   // ---- season and weather: the buttons, keys 1 and 2, N for snowfall, ?season=winter in the address
@@ -97,7 +101,7 @@ async function main() {
   player.look(start.yaw, start.pitch); player.state.yaw = start.yaw;
   for (let k = 0, a = 0; k < 400; k++, a += 0.7) {
     const r = k * 0.8, x = start.x + Math.cos(a) * r, z = start.z + Math.sin(a) * r;
-    if (!buildings.grid.at(x, z).some(b => inside(b.rings, x, z))) { player.go(x, z); break; }
+    if (buildings.solids.clear({ x, y: heightAt(x, z), z }, 0.5, 1.6, 0.55)) { player.go(x, z); break; }
   }
 
   // place names, at most 4 times a second: the first building in the direction you look (within 150 m), else the
@@ -132,11 +136,11 @@ async function main() {
     const w = innerWidth || 1280, h = innerHeight || 800; // a hidden pane can report 0x0
     renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
   };
-  addEventListener('resize', resize); resize();
+  addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200)); resize();
 
   const focus = new THREE.Vector3(), aim = new THREE.Vector3();
   const frame = dt => {
-    U.uTime.value += dt; player.update(dt);
+    U.uTime.value += dt; player.update(dt); touch.update();
     const fc = window.toolkit?.freeCam; // debug: a free camera { pos: [x, y, z], at: [x, y, z] }
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     camera.updateMatrixWorld(); sky.update(camera.position);
@@ -149,7 +153,7 @@ async function main() {
     renderer.render(scene, camera);
   };
   const info = { name, buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats };
-  installDebug({ renderer, frame, player, heightAt, info, snow, choose, snowfall });
+  installDebug({ renderer, frame, player, heightAt, info, camera, records: buildings.records, solids: buildings.solids, trunks: pts, snow, choose, snowfall });
   console.info('toolkit: built', info);
 
   // keep it smooth: if frames run long for a while, draw fewer pixels; if there is room, draw more
@@ -157,7 +161,7 @@ async function main() {
   renderer.setAnimationLoop(t => {
     const ms = t - last; last = t; frame(Math.min(0.1, ms / 1000)); if (ms > 400) return;
     slowFor += ms > 27 ? 1 : ms < 18 ? -0.25 : 0; slowFor = Math.max(-300, slowFor);
-    if (slowFor > 45 && ratio > 0.6) { ratio = Math.max(0.6, ratio * 0.84); renderer.setPixelRatio(ratio); slowFor = 0; } else if (slowFor <= -300 && ratio < best) { ratio = Math.min(best, ratio * 1.1); renderer.setPixelRatio(ratio); slowFor = 0; }
+    if (slowFor > 45 && ratio > 0.55) { ratio = Math.max(0.55, ratio * 0.84); renderer.setPixelRatio(ratio); slowFor = 0; } else if (slowFor <= -300 && ratio < best) { ratio = Math.min(best, ratio * 1.1); renderer.setPixelRatio(ratio); slowFor = 0; }
   });
   clearTimeout(slow);
   bar(1, '');
