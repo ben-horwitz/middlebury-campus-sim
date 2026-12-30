@@ -49,7 +49,7 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
   const trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75 })); trail.frustumCulled = false; group.add(trail);
 
   const sw = $('#g-swing');
-  let hole = 0, tee = 'Blue' in card.tees ? 'Blue' : Object.keys(card.tees)[0], spot = null, strokes = 0, club = 0, mode = 'off', power = 0, held = -1, wait = 0, before = null, wind = [0, 0], was = null, marks = [], struck = 0, hitAt = 9, down = -1, top = 0, S = null, fell = null, word = '', plan = null, push = 0, pushed = 0;
+  let hole = 0, tee = 'Blue' in card.tees ? 'Blue' : Object.keys(card.tees)[0], spot = null, strokes = 0, club = 0, mode = 'off', power = 0, held = -1, wait = 0, before = null, wind = [0, 0], was = null, marks = [], struck = 0, hitAt = 9, down = -1, top = 0, S = null, fell = null, word = '', plan = null, push = 0, pushed = 0, sure = false;
   const p = new THREE.Vector3(), v = new THREE.Vector3(), cam = new THREE.Vector3(), eye = new THREE.Vector3(), key = `golf2:${card.name}`; let kept = {}; try { kept = JSON.parse(localStorage.getItem(key)) || {}; } catch { /* private window */ } kept.score ||= {}; tee = kept.tee in card.tees ? kept.tee : tee;
   const save = () => { try { localStorage.setItem(key, JSON.stringify({ ...kept, tee, hole })); } catch { /* nothing kept */ } }, say = t => { $('#g-say').textContent = t; }, yards = m => Math.round(m / YD), floor = (x, z) => heightAt(x, z);
   const gap = () => far([p.x, p.z], spot.pin), aim = () => [-Math.sin(st.camYaw), -Math.cos(st.camYaw)];
@@ -89,16 +89,19 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
     const u = aim(), hue = { Blue: '#2458b8', White: '#f7f7f2', Gold: '#d8a93a', Red: '#c23a2c' }[tee]; blocks.forEach((b, k) => { const s = k ? 2.2 : -2.2, bx = p.x - u[1] * s, bz = p.z + u[0] * s; paint(b.geometry, hue); b.position.set(bx, floor(bx, bz) + 0.07, bz); b.rotation.y = st.camYaw; });
     say(`Hole ${hole + 1}. ${card.par[hole] === 3 ? 'One good swing gets you there.' : document.body.classList.contains('touch') ? 'Drag to aim. Hold for power, then tap at the line.' : 'Turn to aim. Hold Space for power, then tap it at the line.'}`); save();
   }
-  function address() { mode = 'aim'; power = 0; held = -1; down = -1; plan = null; push = 0; sw.textContent = 'Hold to swing'; fell = null; marks = []; trail.visible = false; box.classList.remove('done', 'flying'); }
+  function address() { mode = 'aim'; sure = false; power = 0; held = -1; down = -1; plan = null; push = 0; sw.textContent = 'Hold to swing'; fell = null; marks = []; trail.visible = false; box.classList.remove('done', 'flying'); }
   function show() {
     const l = strokes ? lie(p.x, p.z) : 'tee', o = LIE[l], [name, c] = CLUBS[club], d = gap(), up = floor(...spot.pin) - p.y;
     $('#g-hole').textContent = `Hole ${hole + 1}`; $('#g-info').textContent = `Par ${card.par[hole]} · ${card.tees[tee][hole]} yd · Handicap ${card.hcp[hole]}`; $('#g-tees').value = tee;
     $('#g-dist').innerHTML = `<b>${d < 25 ? `${Math.round(d * 3.281)} ft` : `${yards(d)} yd`}</b> to the pin${Math.abs(up) > 1 ? `, ${Math.abs(Math.round(up * 3.281))} ft ${up > 0 ? 'up' : 'down'}` : ''}<br>${o.name}${o.least < 0.95 && club !== PUTTER ? `, ${Math.round(o.least * 100)}–${Math.round(o.most * 100)}% distance` : ''}<i class="g-br"> · </i>Stroke ${strokes + 1} · wind ${Math.round(Math.hypot(...wind) * 2.237)} mph <span id="g-wind">↑</span>`;
+    if (mode === 'aim' && down < 0) sw.textContent = short() ? 'Tap to knock it in' : 'Hold to swing';
     $('#g-club').textContent = club === PUTTER ? name : `${name} · ${Math.round(c * take(o))} yd`; 
   }
 
   // err: the timing of the strike, 0 clean, -1 early (left), 1 late (right), past that a real mishit
   const dice = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+  const short = () => club === PUTTER && gap() <= 1.6; // five feet or less: a quick tap knocks it straight in
+  function tapIn() { const d = gap(), q = puttSpeed(d + 0.35); before = p.clone(); fell = null; strokes++; struck = hitAt = 0; power = 0.12; sure = true; v.set((spot.pin[0] - p.x) / (d || 1) * q, 0, (spot.pin[1] - p.z) / (d || 1) * q); mode = 'roll'; marks = [p.clone()]; trail.visible = false; box.classList.add('flying'); sound.putt(0.12); cam.copy(camera.position); }
   function strike(err = 0) {
     const u = aim(), o = under(), f = Math.max(0.02, power), over = Math.max(0, f - 1) * 12, putt = club === PUTTER; if (Math.abs(err) < 0.2) err = 0; const wild = o.wild * (1 + over) * (0.6 + 0.4 * Math.min(1, f));
     const turn = putt ? dice() * 0.012 : (err * 0.030 + dice() * 0.014) * wild, tilt = Math.max(-0.7, Math.min(0.7, (err * 0.26 + dice() * 0.05) * wild)), c = Math.cos(turn), n = Math.sin(turn), d = [u[0] * c - u[1] * n, u[0] * n + u[1] * c], got = o.least + (o.most - o.least) * Math.random();
@@ -118,7 +121,7 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
       if (struck) struck--;
       const g = floor(p.x, p.z); if (p.y <= g) { p.y = g; if (!fell) { fell = p.clone(); sound.land(kind, v.length()); if (kind === 'sand') turf.burst(p, [v.x / 20, v.z / 20], '#e6dab9', 0.8); } S.v = v.toArray(); const up = bounce(S, normal(p.x, p.z), l); v.set(...S.v); if (up < 0.7) { mode = 'roll'; v.y = 0; } }
     } else {
-      const s = Math.hypot(v.x, v.z), [a, b] = slope(); if (s < 0.06 && Math.hypot(a, b) * ROLL < l.roll * 1.15) return rest(); const k = Math.max(0, s - l.roll * DT) / (s || 1); v.x = v.x * k - a * ROLL * DT; v.z = v.z * k - b * ROLL * DT; p.x += v.x * DT; p.z += v.z * DT; const g = floor(p.x, p.z); p.y = g; if (holed(s)) return inTheHole();
+      const s = Math.hypot(v.x, v.z), [a, b] = sure ? [0, 0] : slope(); if (s < 0.06 && Math.hypot(a, b) * ROLL < l.roll * 1.15) return rest(); const k = Math.max(0, s - l.roll * DT) / (s || 1); v.x = v.x * k - a * ROLL * DT; v.z = v.z * k - b * ROLL * DT; p.x += v.x * DT; p.z += v.z * DT; const g = floor(p.x, p.z); p.y = g; if (holed(s)) return inTheHole();
       for (const [x, z, h] of near(p.x, p.z)) { const d = Math.hypot(p.x - x, p.z - z); if (d < 0.15 + h * 0.016) { p.x = x0; p.z = z0; v.multiplyScalar(-0.3); break; } }
     }
     if (solids.hit(p.x, p.y + 0.06, p.z, 0.05)) { p.set(x0, y0, z0); v.x *= -0.35; v.z *= -0.35; v.y *= 0.5; if (solids.hit(p.x, p.y + 0.06, p.z, 0.05)) { p.y += 0.3; } }
@@ -150,7 +153,7 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
 
   // ---- input
   const press = () => { if (mode !== 'aim') return; if (down >= 0) return strike((LINE - down) / 0.075); if (held < 0) { held = 0; power = 0; } };
-  const let_ = () => { if (held < 0 || mode !== 'aim') return; held = -1; if (power < 0.03) { power = 0; return; } if (club === PUTTER) return strike(); down = top = LINE + (1 - LINE) * power / OVER; sw.textContent = 'Tap at the line'; };
+  const let_ = () => { if (held < 0 || mode !== 'aim') return; const quick = held < 0.3; held = -1; if (quick && short()) return tapIn(); if (power < 0.03) { power = 0; return; } if (club === PUTTER) return strike(); down = top = LINE + (1 - LINE) * power / OVER; sw.textContent = 'Tap at the line'; };
   const act = { less() { if (down >= 0) return; plan = null; club = Math.max(0, club - 1); show(); map(); }, more() { if (down >= 0) return; plan = null; club = Math.min(PUTTER, club + 1); show(); map(); }, next() { if (hole === 17) { sheet(true); address(); setUp(0); sheet(true); } else setUp(hole + 1); }, again() { setUp(hole); }, card() { sheet(); }, skip() { setUp(hole + 1); }, quit() { stop(); }, clear() { kept.score = {}; save(); sheet(false); setUp(0); } };
   box.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { act[b.dataset.g](); dom.focus(); } }); $('#g-tees').addEventListener('change', e => { tee = e.target.value; setUp(hole); dom.focus(); });
   sw.addEventListener('pointerdown', e => { e.preventDefault(); try { sw.setPointerCapture(e.pointerId); } catch { /* already up */ } press(); }); sw.addEventListener('pointerup', let_); sw.addEventListener('pointercancel', () => { held = -1; power = 0; }); sw.addEventListener('contextmenu', e => e.preventDefault());
@@ -192,7 +195,7 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
     { const n = mode === 'aim' ? mark() : 2, m = $('#g-meter u'); m.hidden = n > OVER; m.style.left = `${Math.min(99, at(n))}%`; if (n < 2) { const t = `Aim for ${Math.round(sent(club, n) / unit())} ${club === PUTTER ? 'ft' : 'yd'}`, e = $('#g-aim'); if (e.textContent !== t) e.textContent = t; } }
     if ((mapAt += dt) > (moving || held >= 0 ? 0.15 : 0.2)) { mapAt = 0; map(); }
   }
-  return { get on() { return mode !== 'off'; }, get state() { return { hole, mode, strokes, club, p: p.toArray(), pin: spot?.pin, gap: spot && gap(), need: spot && need(), score: kept.score }; }, start, stop, update, press, release: let_, setPower(f, err = 0) { held = -1; power = f; strike(err); }, setUp, layout, lie };
+  return { get on() { return mode !== 'off'; }, get state() { return { hole, mode, strokes, club, p: p.toArray(), pin: spot?.pin, gap: spot && gap(), need: spot && need(), score: kept.score }; }, start, stop, update, press, release: let_, setPower(f, err = 0) { held = -1; power = f; strike(err); }, setUp, layout, lie, debugPlace(x, z) { strokes = 2; p.set(x, floor(x, z), z); address(); face(); club = PUTTER; show(); } };
 }
 
 // ---- the long grass, read from the same small picture the ground shader colours it by (terrain.js: tall)

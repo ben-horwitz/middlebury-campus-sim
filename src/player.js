@@ -159,9 +159,9 @@ export function createPlayer({ camera, dom, heightAt, solids, bound, snow }) {
     },
     rig, pos, state: st, update, setFly, jump, become,
     go(x, z) { // to (x, z), or to the nearest open ground when something stands there
-      pos.set(x, heightAt(x, z), z); solids.push(pos, R, TALL, STEP);
-      for (let k = 0; k < 8000 && !solids.clear({ x: pos.x, y: heightAt(pos.x, pos.z), z: pos.z }, R, TALL, STEP); k++) { const a = k * 2.4, d = 0.8 * Math.sqrt(k); pos.set(x + Math.cos(a) * d, 0, z + Math.sin(a) * d); }
-      pos.y = heightAt(pos.x, pos.z); st.vy = 0;
+      const land = (a, b) => { const g = heightAt(a, b), on = solids.floor(a, b, g + 1.8), y = [g, on].find(y => y >= g && solids.clear({ x: a, y, z: b }, R, TALL, STEP)); if (y === undefined) return false; pos.set(a, y, b); return true; }; // the ground, or a terrace built over it
+      if (!land(x, z)) { pos.set(x, heightAt(x, z), z); solids.push(pos, R, TALL, STEP); let ok = land(pos.x, pos.z); for (let k = 0; k < 8000 && !ok; k++) { const a = k * 2.4, d = 0.8 * Math.sqrt(k); ok = land(x + Math.cos(a) * d, z + Math.sin(a) * d); } }
+      st.vy = 0;
     },
     turn(dx, dy) { st.camYaw -= dx; st.camPitch = Math.min(0.9, Math.max(-1.2, st.camPitch - dy)); },
     look(yaw, pitch = st.camPitch) { st.camYaw = yaw; st.camPitch = pitch; },

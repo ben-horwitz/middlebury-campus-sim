@@ -58,7 +58,8 @@ async function main() {
   bar(0.02, `Loading ${name}`);
   const optional = f => fetch(`data/${encodeURIComponent(name)}-${f}.json`).then(r => (r.ok ? r.json() : null)).catch(() => null);
   const [data, style, horizon, card] = await Promise.all([load(name), optional('style'), optional('horizon'), optional('golf')]);
-  if (style) { Object.assign(data, style.ground); data.areas.push(...style.paving || []); } readFields(data);
+  if (style) { Object.assign(data, style.ground); data.areas.push(...style.paving || []); } for (const at of data.ponds || []) for (const f of (data.golf?.bunker || []).filter(f => inside([toPts(f.r[0])], ...at))) { data.golf.bunker.splice(data.golf.bunker.indexOf(f), 1); data.areas.push({ k: 'water', rings: f.r }); } // mapped as sand, but there is water in it
+  readFields(data);
   for (const e of style?.shores || []) for (const w of data.areas) if (w.k === 'water') w.rings = w.rings.map((r, i) => i && inside([toPts(r)], ...e.at) ? e.ring : r); // islands redrawn from the aerial
   if (style) for (const b of data.buildings) { const { name: _, ...s } = style.buildings[b.id] || {}; b.style = s; if (s.towers) b.towers = s.towers; }
   const credits = [...(data.credits || []), ...(horizon?.credit ? [horizon.credit] : [])];

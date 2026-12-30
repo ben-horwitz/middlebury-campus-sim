@@ -62,6 +62,9 @@ s = np.asarray(sand) > 0; was = h.copy(); lab, n = nd.label(s, np.ones((3, 3)));
 for k in range(1, n + 1): # what the scan shows of each bunker, cut to at least 40 cm below its rim
     m = lab == k; rim = nd.binary_dilation(m, iterations=2) & ~m; d = float(np.median(h[rim]) - np.median(h[m])); deep.append(d); c = nd.distance_transform_edt(np.pad(m, 1))[1:-1, 1:-1]
     if d < .4: h -= np.clip(c / 2, 0, 1) * (.4 - max(d, 0))
+for px, pz in json.load(open(f'data/{a.name}-style.json')).get('ground', {}).get('ponds', []): # mapped as a bunker, really a pond: its water lies level, a little under the bank
+    for b in G['bunker']:
+        if inside(P(b['r'][0]), px, pz): m = Image.new('L', (nx, nz)); ImageDraw.Draw(m).polygon([((x - X[0]) / (X[1] - X[0]), (z - Z[0]) / (Z[1] - Z[0])) for x, z in P(b['r'][0])], fill=255); m = nd.binary_dilation(np.asarray(m) > 0); h[m] = np.quantile(h[nd.binary_dilation(m, iterations=2) & ~m], .15) - .12
 q = np.round(h * 100).astype('<i2'); print('grid', nx, nz, 'bunkers scanned', np.round(sorted(deep), 2), 'heights', h.min(), h.max())
 open(f'data/{a.name}-links.bin', 'wb').write(np.diff(q, axis=1, prepend=0).astype('<i2').tobytes())
 C['links'] = {'x0': round(float(X[0]), 4), 'z0': round(float(Z[0]), 4), 'dx': (X[-1] - X[0]) / (nx - 1), 'dz': (Z[-1] - Z[0]) / (nz - 1), 'nx': nx, 'nz': nz}

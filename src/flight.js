@@ -4,7 +4,7 @@
 export const YD = 0.9144, G = 9.81, R = 0.02135;
 const K = 0.5 * 1.21 * Math.PI * R * R / 0.0459, RPM = 2 * Math.PI / 60;
 // name, carry in yards, launch angle in degrees, backspin in rpm
-export const CLUBS = [['Driver', 230, 12.5, 2700], ['3 wood', 210, 12, 3500], ['5 wood', 195, 13.5, 4300], ['4 iron', 178, 14.5, 4800], ['5 iron', 167, 15.5, 5300], ['6 iron', 156, 17, 6000], ['7 iron', 145, 18.5, 6700], ['8 iron', 133, 20.5, 7500], ['9 iron', 120, 23, 8200], ['Pitching wedge', 107, 26, 8800], ['Gap wedge', 90, 29, 9200], ['Sand wedge', 72, 33, 9400], ['Chip', 28, 24, 3600], ['Putter', 30, 0, 0]];
+export const CLUBS = [['Driver', 240, 12.5, 2700], ['3 wood', 218, 12, 3500], ['5 wood', 199, 13.5, 4300], ['4 iron', 178, 14.5, 4800], ['5 iron', 167, 15.5, 5300], ['6 iron', 156, 17, 6000], ['7 iron', 145, 18.5, 6700], ['8 iron', 133, 20.5, 7500], ['9 iron', 120, 23, 8200], ['Pitching wedge', 107, 26, 8800], ['Gap wedge', 90, 29, 9200], ['Sand wedge', 72, 33, 9400], ['Chip', 28, 24, 3600], ['Putter', 30, 0, 0]];
 export const PUTTER = CLUBS.length - 1, CHIP = PUTTER - 1;
 
 // what the ball lands and rolls on: name, bounce, speed kept, rolling friction (m/s2), how much a spinning ball checks,
