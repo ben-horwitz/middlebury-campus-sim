@@ -55,6 +55,7 @@ export function decorate(B, list, rings, base, wall, roof, rgb, style, kind, she
   const make = {
     door(o, F) {
       const w = o.w || 1.3, h = o.h || 2.4, y = o.y || 0, k = o.kind || 'simple', c = o.col ? rgb(o.col) : DOOR; let d = o.d || 0; if (y > 0.1) steps(F, w + 1.2, y, d + (k === 'simple' ? 0.5 : 1.1));
+      F.block(-w / 2 - 0.3, w / 2 + 0.3, y, y + h + 0.3, d - 0.2, d + 0.24);
       F.box(-w / 2, w / 2, y, y + h, d, d + 0.10, c); F.glass(0, w * 0.9, y + h * 0.45, h * 0.42, d + 0.115, 0); F.box(-w / 2 - 0.22, -w / 2, y, y + h + 0.1, d, d + 0.18, T); F.box(w / 2, w / 2 + 0.22, y, y + h + 0.1, d, d + 0.18, T); F.box(-w / 2 - 0.3, w / 2 + 0.3, y + h, y + h + 0.32, d, d + 0.24, T);
       if (k === 'arch') { const p = []; for (let i = 0; i <= 10; i++) { const a = Math.PI * i / 10; p.push([Math.cos(a), Math.sin(a)]); } for (let i = 0; i < 10; i++) for (const [r, dd, cc] of [[w / 2 + 0.3, 0.2, T], [w / 2 - 0.02, 0.22, DARK]]) B.tri([[F.at(0, y + h + 0.3, d + dd), [0, y]], [F.at(p[i][0] * r, y + h + 0.3 + p[i][1] * r, d + dd), [0, y]], [F.at(p[i + 1][0] * r, y + h + 0.3 + p[i + 1][1] * r, d + dd), [0, y]]], F.dir(0, 0, 1), cc, [99, N]); }
       if (k === 'columns' || k === 'pediment') { for (const q of [-1, 1]) { F.round(q * (w / 2 + 0.45), d + 0.95, 0.15, 0.13, y, y + h + 0.3, T); } F.box(-w / 2 - 0.75, w / 2 + 0.75, y + h + 0.3, y + h + 0.75, d, d + 1.25, T); if (k === 'pediment') F.prism(0, w + 1.5, y + h + 0.75, 0.75, d, d + 1.2, T, roof, 0.12); }

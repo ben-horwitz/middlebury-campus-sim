@@ -140,7 +140,7 @@ export function createPlayer({ camera, dom, heightAt, solids, bound = EDGE, snow
     const dir = new THREE.Vector3(Math.sin(st.camYaw) * Math.cos(st.camPitch), -Math.sin(st.camPitch), Math.cos(st.camYaw) * Math.cos(st.camPitch));
     const want = CAST[st.who].dist * (st.sprint ? 1.12 : 1);
     let free = want;
-    for (let t = 0.3; t <= want; t += 0.2) { const p = pivot.clone().addScaledVector(dir, t); if (wall(p.x, p.y - depth, p.z)) { free = Math.max(0.3, t - 0.3); break; } }
+    for (let t = 0.1; t <= want; t += 0.2) { const p = pivot.clone().addScaledVector(dir, t); if (wall(p.x, p.y - depth, p.z)) { free = Math.max(0.02, t - 0.3); break; } }
     st.camDist = free < st.camDist ? free : st.camDist + (free - st.camDist) * Math.min(1, dt * 3);
     camera.position.copy(pivot).addScaledVector(dir, st.camDist);
     rig.visible = st.camDist > 1.5; // pressed against a wall: don't fill the screen with the back of the character

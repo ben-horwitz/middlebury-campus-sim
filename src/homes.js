@@ -9,11 +9,12 @@ export function createHomes(paths, heightAt, hash) {
   const roads = paths.filter(p => p.k === 'road').map(({ p }) => { const s = []; for (let i = 0; i + 3 < p.length; i += 2) s.push([p[i], p[i + 1], p[i + 2], p[i + 3]]); return s; }).flat();
   const roadAt = (x, z) => { let best = [x, z + 1, 1e9]; for (const [a, b, c, d] of roads) { if (Math.min(a, c) - x > 90 || x - Math.max(a, c) > 90) continue; const q = closest(x, z, a, b, c, d); if (q[2] < best[2]) best = q; } return best; };
 
-  return function trims(b, base, style) {
+  return function trims(b, base, style, outline) {
     const boxes = b.boxes.map(([x, z, ux, uz, l, w, e, r, hip]) => ({ x, z, ux, uz, l, w, e: Math.max(e, base + 1.8), r: Math.max(r, base + 2.1), hip })).sort((p, q) => q.l * q.w - p.l * p.w), m = boxes[0], out = [], h = k => hash(b.id + k);
     const holds = (o, x, z, pad = 0) => { const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.ux + dz * o.uz) < o.l / 2 + pad && Math.abs(-dx * o.uz + dz * o.ux) < o.w / 2 + pad; };
     const faces = o => [[o.ux, o.uz, o.l / 2, o.w, 1], [-o.ux, -o.uz, o.l / 2, o.w, 1], [-o.uz, o.ux, o.w / 2, o.l, 0], [o.uz, -o.ux, o.w / 2, o.l, 0]].map(([nx, nz, d, L, end]) => ({ nx, nz, L, end, at: [o.x + nx * d, o.z + nz * d], on: Math.atan2(nx, -nz) * 180 / Math.PI }));
-    const open = f => !boxes.some(o => o !== m && holds(o, f.at[0] + f.nx * 0.9, f.at[1] + f.nz * 0.9, 0.7));
+    const open = f => !boxes.some(o => o !== m && holds(o, f.at[0] + f.nx * 0.9, f.at[1] + f.nz * 0.9, 0.7))
+      && (!outline || outline.some((p, i) => { const q = outline[(i + 1) % outline.length], c = closest(...f.at, ...p, ...q); return Math.hypot(c[0] - f.at[0], c[1] - f.at[1]) < 0.3 && Math.hypot(q[0] - p[0], q[1] - p[1]) > 2.4; })); // on a wall that is really there
     const road = roadAt(m.x, m.z), dx = road[0] - m.x, dz = road[1] - m.z, l = Math.hypot(dx, dz) || 1, front = faces(m).filter(open).sort((p, q) => (q.nx * dx + q.nz * dz) / l + q.L * 0.03 - (p.nx * dx + p.nz * dz) / l - p.L * 0.03)[0];
     if (!front) return out;
     const y = Math.min(1.4, Math.max(0.3, heightAt(front.at[0] + front.nx * 0.8, front.at[1] + front.nz * 0.8) - base + 0.12)), tall = m.e - base;

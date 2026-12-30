@@ -63,15 +63,27 @@ function inset(r, d) {
 }
 
 // Walls of one ring from y0 to y1. Window bays are centred on each wall, so corners never cut a window in half.
+// On a hillside a wall runs on down past the pad: whole storeys that stand clear of the ground there get windows too.
+// Splits a wall into runs of window bays, each with how many storeys it goes down: [from, to, storeys] in metres along it.
+let ground = null;
+function storeys(a, b, L, o, bay, count, base, style, kind) {
+  const fh = style[0], win = style.win; if (!ground || kind < 0.9 || kind > 1.45 || !count || !win || !win[0] || win[3] > 0 || win[4] > 0) return [[0, L, 0]];
+  const at = s => ground(a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L), runs = [];
+  for (let k = 0; k < count; k++) { const s0 = k ? o + k * bay : 0, s1 = k === count - 1 ? L : o + (k + 1) * bay, n = Math.max(0, Math.floor((base - Math.max(at(s0), at((s0 + s1) / 2), at(s1)) + 0.35) / fh)); const l = runs[runs.length - 1]; if (l && l[2] === n) l[1] = s1; else runs.push([s0, s1, n]); }
+  return runs;
+}
+
 function walls(B, r, y0, y1, base, top, col, kind, style) {
   const bay = style[2];
   for (let i = 0; i < r.length; i++) {
     const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (L < 0.05) continue;
     const count = Math.max(0, Math.floor((L - 1) / bay)), o = (L - count * bay) / 2, st = [style[0], style[1], bay, count * bay]; st.win = style.win;
-    const v0 = y0 - base, v1 = y1 - base;
-    B.quad([[a[0], y0, a[1]], [-o, v0]], [[b[0], y0, b[1]], [L - o, v0]], [[b[0], y1, b[1]], [L - o, v1]], [[a[0], y1, a[1]], [-o, v1]],
-      outward(a, b), col, [top, kind], st);
+    for (const [s0, s1, n] of y0 < base - style[0] * 0.9 ? storeys(a, b, L, o, bay, count, base, style, kind) : [[0, L, 0]]) {
+      const d = n * style[0], v0 = y0 - base + d, v1 = y1 - base + d, P = s => [a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L], p = P(s0), q = P(s1);
+      B.quad([[p[0], y0, p[1]], [s0 - o, v0]], [[q[0], y0, q[1]], [s1 - o, v0]], [[q[0], y1, q[1]], [s1 - o, v1]], [[p[0], y1, p[1]], [s0 - o, v1]],
+        outward(a, b), col, [top + d, kind], st);
+    }
   }
 }
 
@@ -269,8 +281,11 @@ function faceRoof(B, b, foot, base, wallCol, roofCol, style, kind, trim) {
     const [x0, z0, x1, z1, t0, t1, f0, f1] = b.walls.slice(i, i + 8), out = f0 === null, a = [x0, z0], e = [x1, z1], L = Math.hypot(x1 - x0, z1 - z0), y0 = out ? foot : f0, y1 = out ? foot : f1;
     const bay = style[2], count = Math.max(0, Math.floor((L - 0.7) / bay)), o = (L - count * bay) / 2, st = [style[0], style[1], bay, count * bay]; st.win = style.win;
     const step = !out && (t0 + t1 - f0 - f1) / 2 < 2.4, n = outward(a, e);
-    B.quad([[x0, y0, z0], [-o, y0 - base, t0 - base]], [[x1, y1, z1], [L - o, y1 - base, t1 - base]], [[x1, t1, z1], [L - o, t1 - base, t1 - base]], [[x0, t0, z0], [-o, t0 - base, t0 - base]],
-      n, wallCol, [0, step ? 2 : kind, 0, (t1 - t0) / L, out ? -99 : Math.max(f0, f1) - base], st);
+    for (const [s0, s1, m] of out && foot < base - style[0] * 0.9 ? storeys(a, e, L, o, bay, count, base, style, kind) : [[0, L, 0]]) {
+      const k0 = s0 / L, k1 = s1 / L, X = k => x0 + (x1 - x0) * k, Z = k => z0 + (z1 - z0) * k, Y = k => y0 + (y1 - y0) * k, U = k => t0 + (t1 - t0) * k, d = m * style[0] - base;
+      B.quad([[X(k0), Y(k0), Z(k0)], [s0 - o, Y(k0) + d, U(k0) + d]], [[X(k1), Y(k1), Z(k1)], [s1 - o, Y(k1) + d, U(k1) + d]], [[X(k1), U(k1), Z(k1)], [s1 - o, U(k1) + d, U(k1) + d]], [[X(k0), U(k0), Z(k0)], [s0 - o, U(k0) + d, U(k0) + d]],
+        n, wallCol, [0, step ? 2 : kind, 0, (t1 - t0) / L, out ? -99 : Math.max(f0, f1) - base], st);
+    }
     if (trim && Math.abs(t1 - t0) < 0.12 && L > 1.5 && !step) slab(B, a, e, n, t0 - 0.42, t0 + 0.04, 0.24, trim, base);
   }
 }
@@ -284,7 +299,7 @@ function slab(B, a, b, n, y0, y1, d, col, base) {
 }
 
 export function buildBuildings(data, heightAt, skip = new Set()) {
-  const chunks = new Map(), grid = new Grid(16), records = [], solids = createSolids(), drawn = [];
+  ground = heightAt; const chunks = new Map(), grid = new Grid(16), records = [], solids = createSolids(), drawn = [];
   let extruded = 0;
   const hsl = {}, homes = createHomes(data.paths, heightAt, hash);
   for (const b of data.buildings) {
@@ -328,7 +343,7 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     if (shell && area(outer) / shell[6] > 0.72) { const t = b.roof === 'gabled2', e = b.eave !== undefined ? Math.max(base + 1.5, Math.min(b.eave, top - 0.3)) : top - Math.min(shell[5] / 2 * 0.7, H * 0.45);
       homely = [t ? [shell[0], shell[1], -shell[3], shell[2], shell[5], shell[4], e, top, false] : [...shell.slice(0, 6), e, top, b.roof !== 'gabled']]; }
     if (own.deco) decorate(B, own.deco, rings, base, wall, roofCol, rgb, style, FACADE, own.parts?.filter(p => p.y[0] < base + 2 && (p.box || p.poly) && p.mat !== 'glass').map(p => ({ ring: outlines([p], base)[0][0], top: p.plane ? 1e9 : p.y[1] })).map(s => (area(s.ring) < 0 ? { ...s, ring: [...s.ring].reverse() } : s)));
-    else if (plain && homely) decorate(B, homes({ ...b, boxes: homely }, base, style), rings, base, wall, roofCol, rgb, style, FACADE);
+    else if (plain && homely) decorate(B, homes({ ...b, boxes: homely }, base, style, b.boxes ? null : outer), rings, base, wall, roofCol, rgb, style, FACADE);
     if (!own.parts && b.boxes) { // a house: a few wings, each with its own plain roof
       const boxes = b.boxes.map(([x, z, ux, uz, l, w, e, r, hip]) => ({ box: [x, z, ux, uz, l, w], y: [foot, Math.max(e, base + 1.8)], ridge: Math.max(r, base + 2.1), shape: hip ? 'hipped' : 'gabled', win: 1 }));
       parts(B, boxes, base, style, FACADE, foot, [wall, roofCol, FACADE, small ? 0.22 : 0.4]); continue;
@@ -347,6 +362,9 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
       for (const r of rings) walls(B, r, foot, eave, base, eave - base, wall, FACADE, style);
       if (!small) for (const r of rings) r.forEach((p, i) => { const q = r[(i + 1) % r.length], n = outward(p, q); if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 1.5 && (b.roof === 'hipped' || Math.abs(n[0] * box[2] + n[2] * box[3]) < 0.5)) slab(B, p, q, n, eave - 0.42, eave + 0.04, 0.3, cornice, base); });
       pitchedRoof(B, box, b.roof === 'gabled2' ? 'gabled' : b.roof, eave, rise, wall, roofCol, base, undefined, FACADE);
+      if (b.roof !== 'pyramidal' && b.roof !== 'hipped') for (let k = 0; k < 5; k++) { // the gable may run over a notch in the walls: solid there too, in five treads
+        const w = (box[5] / 2 + 0.4) * (k + 1) / 5, l = box[4] / 2 + 0.4, c = (s, t) => [box[0] + box[2] * s - box[3] * t, box[1] + box[3] * s + box[2] * t], h = eave + rise * (1 - w / (box[5] / 2 + 0.4));
+        const r = [c(-l, -w), c(l, -w), c(l, w), c(-l, w)]; B.solid(area(r) < 0 ? r.reverse() : r, eave - 0.1, h + 0.1); }
     } else if (area(outer) > 80) { // flat roof with a 0.7 m parapet
       const par = top + 0.7, trim = rgb(palette.trim), ins = rings.map(r => inset(r, 0.3));
       for (const r of rings) walls(B, r, foot, par, base, par - base, wall, FACADE, style);
