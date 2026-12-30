@@ -60,6 +60,8 @@ Building names are as mapped in OpenStreetMap, so Mead Chapel appears as "Middle
   the game-day costume was found to work from, so it is a best guess, not a copy, and carries no college artwork.
 - **The football player** (`src/rider.js`): number 00, nobody in particular.
 - **Horizon** (`src/sky.js`): the real terrain out to 60 km, Green Mountains to the east and Adirondacks to the west.
+- **Beyond the map** (`src/wilds.js`): trees past the mapped square, out to about 3.5 km. Where they stand is made up from
+  noise and the shape of the land, not from a survey.
 
 ## Materials
 

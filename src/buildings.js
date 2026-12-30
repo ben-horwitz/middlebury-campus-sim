@@ -216,7 +216,7 @@ function outlines(list, base) { // the ground plan of a hand-composed building
     return [p.a[1] - p.a[0] < 359 ? [...arc, p.c] : arc];
   });
 }
-const KIND = { stone: 1.3, brick: 1.4, clapboard: 1.2, smooth: 1, glass: 0.8, zinc: 2 };
+const KIND = { stone: 1.3, brick: 1.4, clapboard: 1.2, smooth: 1, glass: 0.8, zinc: 2, metal: 2.6 };
 const windows = w => { const s = [w.fh || 3.3, w.w, w.bay, 0]; s.win = [w.h, w.sill ?? 0.8, (w.type || 0) + 10 * (w.gtype || 0) + (w.pairs ? 100 : 0), w.lift || 0, w.gh || 0, w.gsill || 0]; return s; };
 function parts(B, list, base, own, ownKind, foot, same) {
   for (const p of list) {
@@ -237,7 +237,7 @@ function parts(B, list, base, own, ownKind, foot, same) {
         for (const f of THREE.ShapeUtils.triangulateShape(r.map(q => new V(...q)), [])) B.tri(f.map(i => [[r[i][0], at(r[i]), r[i][1]]]), n, roof);
         continue;
       }
-      walls(B, r, y0, y1, base, y1 - base, wall, kind, st); cap(B, [r], y1, roof); continue;
+      walls(B, r, y0, y1, base, y1 - base, wall, kind, st); cap(B, [r], y1, roof); if (p.deco) decorate(B, p.deco, [r], base, wall, roof, rgb, st, kind); continue;
     }
     const [a0, a1] = p.a.map(THREE.MathUtils.degToRad), n = p.n || Math.ceil((a1 - a0) * p.r[0] / 1.5), [cx, cz] = p.c, h = y1 - y0, slope = p.r[0] - p.r[1], m = Math.hypot(h, slope) || 1;
     const at = (k, r) => { const t = a0 + (a1 - a0) * k / n; return [cx + Math.cos(t) * r, cz + Math.sin(t) * r]; };
@@ -394,6 +394,7 @@ function buildingMaterial() {
         if (kind > 0.5) {
           float fw = max(fwidth(u), fwidth(h)) + 1e-4, detail = 1.0 - smoothstep(0.12, 0.5, fw);
           col *= 0.86 + 0.26 * fbm(wall * vec2(0.55, 0.3)) - 0.10 * smoothstep(0.55, 0.8, vnoise(vec2(wall.x * 1.7, wall.y * 0.16)));   // weather and rain streaks
+          if (kind > 2.3) { float f = fwidth(u), q = fract(u / 0.46) * 0.46; col *= 1.0 - 0.34 * (1.0 - smoothstep(0.03, 0.03 + f * 1.5, q)) * (1.0 - smoothstep(0.10, 0.28, f)); } // standing seams
           ao = mix(0.62, 1.0, smoothstep(-0.2, 2.6, h)) * mix(0.72, 1.0, smoothstep(0.0, 0.7, abs(top - h)));                          // darker at the foot and under the eave
           if (kind < 0.9) { // glass wall: panes between thin mullions
             vec2 e = min(vec2(fract(u / 1.5), fract(h / 1.8)), 1.0 - vec2(fract(u / 1.5), fract(h / 1.8))) * vec2(1.5, 1.8);
@@ -402,6 +403,7 @@ function buildingMaterial() {
             col = mix(col, uBase * 0.8, (1.0 - smoothstep(0.55 - fw, 0.55 + fw, h)) * 0.8);
             col = mix(col, uTrim * 0.9, smoothstep(top - 0.5 - fw, top - 0.5 + fw, h) * (1.0 - smoothstep(top + 0.02, top + 0.02 + fw, h)));
             if (kind > 1.35) { // brick
+              col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.30) * 1.18;
               float br = floor(h / 0.076), bf = fract(h / 0.076), bx = u / 0.215 + 0.5 * mod(br, 2.0), near = 1.0 - smoothstep(0.012, 0.05, fw);
               col *= mix(1.0, 0.90 + 0.22 * vnoise(vec2(floor(bx) * 3.7, br * 5.1)), near); col = mix(col, vec3(0.62, 0.58, 0.53), 0.07 * (1.0 - near) + 0.55 * near * (1.0 - smoothstep(0.0, 0.10 + fw * 6.0, min(bf, min(fract(bx), 1.0 - fract(bx)) * 2.8))));
             } else if (kind > 1.25) { // laid stone, quarry-faced

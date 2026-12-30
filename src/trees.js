@@ -216,6 +216,7 @@ export function paintLitter(pts) { // fallen leaves under each broadleaf, thicke
     for (let i = 0; i < w * 16; i++) { const a = r() * 6.3, d = w * 1.15 * Math.pow(r(), 0.7), q = 0.8 + r() * 1.3; ctx.fillStyle = sp.fall[Math.floor(r() * sp.fall.length)]; ctx.fillRect(X(x + 0.7 + Math.cos(a) * d), Z(z + Math.sin(a) * d), q, q); } } ctx.globalAlpha = 1; };
 }
 
+const GREEN = new THREE.Color('#5d7034'); // some have not turned yet
 export function buildTrees(pts, heightAt, renderer) {
   const mat = material(atlas(renderer)), group = new THREE.Group(), kinds = Object.keys(SPECIES), sets = {}, r = rng(9), c = new THREE.Color(); let models = 0;
   kinds.forEach((k, n) => {
@@ -223,7 +224,7 @@ export function buildTrees(pts, heightAt, renderer) {
     const place = new Float32Array(list.length * 4), tone = new Float32Array(list.length * 4), kind = new Float32Array(list.length * 4), size = new Float32Array(list.length), cols = s.fall || s.green;
     list.forEach(([x, z, h], i) => {
       const w = spread(k, h) * (0.9 + r() * 0.2); size[i] = Math.max(h, w);
-      place.set([x, heightAt(x, z), z, r() * 6.283], i * 4); c.set(cols[Math.floor(r() * cols.length)]).offsetHSL((r() - 0.5) * 0.025, 0, (r() - 0.5) * 0.05);
+      place.set([x, heightAt(x, z), z, r() * 6.283], i * 4); c.set(cols[Math.floor(r() * cols.length)]).offsetHSL((r() - 0.5) * 0.025, -0.07, (r() - 0.5) * 0.05 - 0.02); if (s.fall && r() < 0.14) c.lerp(GREEN, 0.5 + 0.4 * r());
       const q = r(); tone.set([c.r, c.g, c.b, s.fall ? q * q * 0.95 : 0], i * 4); kind.set([w / s.R, h / s.H, s.fall ? 1 : 0, r()], i * 4);
     });
     const lods = (s.conifer ? conifer : broadleaf)(s, 100 + n).map(g => {

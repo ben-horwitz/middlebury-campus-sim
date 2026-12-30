@@ -148,7 +148,7 @@ export function createPlayer({ camera, dom, heightAt, solids, bound = EDGE, snow
     rig, pos, state: st, update, setFly, jump, become,
     go(x, z) { // to (x, z), or to the nearest open ground when something stands there
       pos.set(x, heightAt(x, z), z); solids.push(pos, R, TALL, STEP);
-      for (let k = 0; k < 900 && !solids.clear({ x: pos.x, y: heightAt(pos.x, pos.z), z: pos.z }, R, TALL, STEP); k++) { const a = k * 2.4, d = 0.8 * Math.sqrt(k); pos.set(x + Math.cos(a) * d, 0, z + Math.sin(a) * d); }
+      for (let k = 0; k < 8000 && !solids.clear({ x: pos.x, y: heightAt(pos.x, pos.z), z: pos.z }, R, TALL, STEP); k++) { const a = k * 2.4, d = 0.8 * Math.sqrt(k); pos.set(x + Math.cos(a) * d, 0, z + Math.sin(a) * d); }
       pos.y = heightAt(pos.x, pos.z); st.vy = 0;
     },
     turn(dx, dy) { st.camYaw -= dx; st.camPitch = Math.min(0.9, Math.max(-1.2, st.camPitch - dy)); },

@@ -45,6 +45,12 @@ function markings(ctx, r, a, s, X, Z, fields) {
     ctx.save(); ctx.clip();
     ctx.fillStyle = f.fill; ctx.fill();
     for (const [w, c] of f.edge) { ctx.strokeStyle = c; ctx.lineWidth = 2 * w * s; ctx.stroke(); }
+    if (f.hockey) { // the playing lines: [centre x, z, direction x, z, length, width] in metres
+      const [cx, cz, ux, uz, L, W] = f.hockey, at = (p, q) => [X(cx + ux * p - uz * q), Z(cz + uz * p + ux * q)], line = (...P) => { ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(...at(...p)) : ctx.moveTo(...at(...p))); ctx.stroke(); };
+      ctx.strokeStyle = 'rgba(248,248,244,.95)'; ctx.lineWidth = 0.42 * s; line([-L / 2, -W / 2], [L / 2, -W / 2], [L / 2, W / 2], [-L / 2, W / 2], [-L / 2, -W / 2]);
+      for (const p of [-L / 4, 0, L / 4]) line([p, -W / 2], [p, W / 2]);
+      for (const e of [-1, 1]) line(...Array.from({ length: 25 }, (_, i) => { const a = Math.PI * i / 24; return [e * (L / 2 - Math.sin(a) * 14.6), Math.cos(a) * 16.4]; }));
+    }
     ctx.restore();
   } else if (a.c && parseInt(a.c.slice(5), 16) > parseInt(a.c.slice(1, 3), 16) + 15 && size > 120 && size < 320 && r.length <= 6) { // a tennis court
     const L = i => Math.hypot(r[(i + 1) % r.length][0] - r[i][0], r[(i + 1) % r.length][1] - r[i][1]);

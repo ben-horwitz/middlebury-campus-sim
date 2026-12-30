@@ -6,6 +6,7 @@
 // shader chunks in look.js.
 import * as THREE from 'three';
 import { makeHeightField, buildTerrain, buildGrass } from './terrain.js';
+import { buildWilds, edgeTrees, horizonHeight } from './wilds.js';
 import { paintGround, treeMask } from './ground.js';
 import { buildBuildings } from './buildings.js';
 import { placeTrees, paintLitter, buildTrees } from './trees.js';
@@ -71,9 +72,9 @@ async function main() {
   const terrain = buildTerrain(field, ground, !horizon), grass = buildGrass();
 
   bar(0.75, 'Growing trees'); await tick();
-  const trees = buildTrees(pts, heightAt, renderer), sky = buildSky(), far = horizon && buildHorizon(horizon);
+  const past = horizon ? horizonHeight(horizon) : heightAt, trees = buildTrees(horizon ? [...pts, ...edgeTrees(horizon)] : pts, (x, z) => Math.max(Math.abs(x), Math.abs(z)) > 803 ? past(x, z) : heightAt(x, z), renderer), sky = buildSky(), far = horizon && buildHorizon(horizon);
   const snow = createSnow({ field, ground, heightAt });
-  scene.add(sky.mesh, terrain, buildings.group, landmarks.group, trees.group, grass, ...snow.group); if (far) scene.add(far);
+  scene.add(sky.mesh, terrain, buildings.group, landmarks.group, trees.group, grass, ...snow.group); if (far) scene.add(far, buildWilds(horizon));
   for (const [x, z, h, k] of pts) { const y = heightAt(x, z); buildings.solids.addTrunk(x, z, Math.min(0.55, 0.05 + h * 0.016) * (k === 'p' ? 0.9 : 1), y - 1, y + h * 0.5); } // about as thick as they are drawn
   bar(0.9, 'Light'); await tick();
 

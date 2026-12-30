@@ -61,10 +61,11 @@ export function buildHorizon(H) {
         if (max(abs(vWorld.x), abs(vWorld.z)) < 799.0) discard;                              // the campus has its own ground
         vec3 n = normalize(vN), v = vWorld - cameraPosition; float d = length(v), steep = 1.0 - n.y;
         float lay = fbm(vWorld.xz / 420.0), fine = fbm(vWorld.xz / 34.0), tone = fbm(vWorld.xz / 150.0 + 50.0);
-        float wood = smoothstep(0.335, 0.375, lay * 0.62 + clamp(vWorld.y / 260.0, 0.0, 0.5) + steep * 1.3 + (fine - 0.5) * 0.12); // valley fields, wooded hills
+        float wood = smoothstep(0.30, 0.345, lay * 0.62 + clamp(vWorld.y / 260.0, 0.0, 0.5) + steep * 1.3 + (fine - 0.5) * 0.12); // valley fields, wooded hills
+        wood *= 1.0 - 0.7 * (1.0 - smoothstep(1050.0, 1500.0, length(vWorld.xz)));                                                // real trees stand there (wilds.js)
         float dark = smoothstep(0.40, 0.72, tone + clamp((vWorld.y - 450.0) / 900.0, 0.0, 0.3));                                   // evergreens, more of them high up
-        vec3 field = mix(vec3(0.125, 0.17, 0.05), vec3(0.21, 0.19, 0.085), smoothstep(0.35, 0.7, fbm(floor(vWorld.xz / 190.0) * 7.3)));
-        vec3 leaf = mix(mix(vec3(0.27, 0.13, 0.03), vec3(0.24, 0.17, 0.045), smoothstep(0.3, 0.7, fine)), vec3(0.10, 0.12, 0.04), smoothstep(0.45, 0.7, tone * 0.6 + fine * 0.4));
+        vec3 field = mix(vec3(0.10, 0.165, 0.045), vec3(0.18, 0.18, 0.075), smoothstep(0.35, 0.7, fbm(floor(vWorld.xz / 190.0) * 7.3)));
+        vec3 leaf = mix(mix(vec3(0.20, 0.095, 0.035), vec3(0.17, 0.12, 0.04), smoothstep(0.3, 0.7, fine)), vec3(0.10, 0.12, 0.04), smoothstep(0.45, 0.7, tone * 0.6 + fine * 0.4));
         vec3 fir = vec3(0.028, 0.05, 0.032);
         vec3 fall = mix(field, mix(leaf, fir, dark) * (0.6 + 0.7 * fine), wood);
         float close = 1.0 - smoothstep(300.0, 1500.0, d); fall *= 1.0 + close * 0.7 * (fbm(vWorld.xz / 7.0) - 0.5);
