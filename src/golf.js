@@ -4,7 +4,8 @@
 //
 // Turn to aim. Hold Space (or the Swing button, or the mouse once it is captured) and let go at the power you want; the
 // marker swings back down, and a second tap as it crosses the line is the strike. Early goes left, late goes right. A putt
-// needs only the first part. Q and E change the club, Enter goes on to the next hole. Your card is kept in this browser.
+// needs only the first part. Up and Down move the mark on the meter, and the ring on the ground, to the distance you want
+// (it starts at the pin's). Q and E change the club, Enter goes on to the next hole. Your card is kept in this browser.
 import * as THREE from 'three';
 import { U, solidMaterial, paint } from './look.js';
 import { toPts, inside } from './geom.js';
@@ -20,7 +21,7 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
   box.innerHTML = `<div class="sign card-top"><b id="g-hole"></b><span id="g-info"></span><label>Tees <select id="g-tees">${Object.keys(card.tees).map(t => `<option>${t}</option>`).join('')}</select></label></div>
     <canvas id="g-map" width="260" height="380" aria-label="Map of the hole"></canvas>
     <div id="g-say" role="status"></div>
-    <div id="g-play"><div id="g-dist"></div><div class="row"><button data-g="less" aria-label="Longer club">‹</button><span id="g-club"></span><button data-g="more" aria-label="Shorter club">›</button></div><div id="g-meter"><i></i><u></u><s></s><b></b></div><button id="g-swing">Hold to swing</button></div>
+    <div id="g-play"><div id="g-dist"></div><div class="row"><button data-g="less" aria-label="Longer club">‹</button><span id="g-club"></span><button data-g="more" aria-label="Shorter club">›</button></div><div class="row"><button data-n="-1" aria-label="Shorter">▼</button><span id="g-aim"></span><button data-n="1" aria-label="Farther">▲</button></div><div id="g-meter"><i></i><u></u><s></s><b></b></div><button id="g-swing">Hold to swing</button></div>
     <div id="g-next"><button data-g="next">Next hole</button><button data-g="again">Play it again</button></div>
     <div class="row g-foot"><button data-g="card">Scorecard</button><button data-g="skip">Skip hole</button><button data-g="quit">Leave the course</button></div>
     <div id="g-card" hidden></div>`;
@@ -48,7 +49,7 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
   const trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75 })); trail.frustumCulled = false; group.add(trail);
 
   const sw = $('#g-swing');
-  let hole = 0, tee = 'Blue' in card.tees ? 'Blue' : Object.keys(card.tees)[0], spot = null, strokes = 0, club = 0, mode = 'off', power = 0, held = -1, wait = 0, before = null, wind = [0, 0], was = null, marks = [], struck = 0, hitAt = 9, down = -1, top = 0, S = null, fell = null, word = '';
+  let hole = 0, tee = 'Blue' in card.tees ? 'Blue' : Object.keys(card.tees)[0], spot = null, strokes = 0, club = 0, mode = 'off', power = 0, held = -1, wait = 0, before = null, wind = [0, 0], was = null, marks = [], struck = 0, hitAt = 9, down = -1, top = 0, S = null, fell = null, word = '', plan = null, push = 0, pushed = 0;
   const p = new THREE.Vector3(), v = new THREE.Vector3(), cam = new THREE.Vector3(), eye = new THREE.Vector3(), key = `golf2:${card.name}`; let kept = {}; try { kept = JSON.parse(localStorage.getItem(key)) || {}; } catch { /* private window */ } kept.score ||= {}; tee = kept.tee in card.tees ? kept.tee : tee;
   const save = () => { try { localStorage.setItem(key, JSON.stringify({ ...kept, tee, hole })); } catch { /* nothing kept */ } }, say = t => { $('#g-say').textContent = t; }, yards = m => Math.round(m / YD), floor = (x, z) => heightAt(x, z);
   const gap = () => far([p.x, p.z], spot.pin), aim = () => [-Math.sin(st.camYaw), -Math.cos(st.camYaw)];
@@ -78,17 +79,21 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
 
   const level = () => { const d = gap(); return club === PUTTER ? Math.sqrt((d + 0.3) / full(PUTTER)) : d / sent(club, 1); }; // the power that carries to the pin on level ground in still air: the rest is yours to judge
 
+  // the distance you mean to hit it: the pin's until you change it. In metres, on level ground
+  const unit = () => club === PUTTER ? 0.3048 : YD, most = () => sent(club, club === PUTTER ? 1 : OVER), mark = () => plan === null ? Math.min(1, level()) : club === PUTTER ? Math.sqrt(plan / full(PUTTER)) : plan / sent(club, 1);
+  function nudge(n) { if (mode !== 'aim' || held >= 0 || down >= 0) return; const u = unit(); plan = Math.max(u, Math.min(most(), (Math.round(sent(club, mark()) / u) + n) * u)); mapAt = 1; }
+
   function setUp(i) { // stand on the tee
     hole = (i + 18) % 18; spot = layout(hole, tee); strokes = 0; before = null; p.set(spot.tee[0], floor(...spot.tee), spot.tee[1]); const a = Math.random() * 6.283, w = Math.random() * 5; wind = [Math.cos(a) * w, Math.sin(a) * w];
     const [x, z] = spot.pin, y = floor(x, z); pole.position.set(x, y, z); cup.position.set(x, y + 0.006, z); read.build(land.green.find(g => far(g.c, spot.pin) < 0.1), floor); flag.position.set(x, y, z); address(); face(); club = pick(); show(); map();
     const u = aim(), hue = { Blue: '#2458b8', White: '#f7f7f2', Gold: '#d8a93a', Red: '#c23a2c' }[tee]; blocks.forEach((b, k) => { const s = k ? 2.2 : -2.2, bx = p.x - u[1] * s, bz = p.z + u[0] * s; paint(b.geometry, hue); b.position.set(bx, floor(bx, bz) + 0.07, bz); b.rotation.y = st.camYaw; });
     say(`Hole ${hole + 1}. ${card.par[hole] === 3 ? 'One good swing gets you there.' : document.body.classList.contains('touch') ? 'Drag to aim. Hold for power, then tap at the line.' : 'Turn to aim. Hold Space for power, then tap it at the line.'}`); save();
   }
-  function address() { mode = 'aim'; power = 0; held = -1; down = -1; sw.textContent = 'Hold to swing'; fell = null; marks = []; trail.visible = false; box.classList.remove('done', 'flying'); }
+  function address() { mode = 'aim'; power = 0; held = -1; down = -1; plan = null; push = 0; sw.textContent = 'Hold to swing'; fell = null; marks = []; trail.visible = false; box.classList.remove('done', 'flying'); }
   function show() {
     const l = strokes ? lie(p.x, p.z) : 'tee', o = LIE[l], [name, c] = CLUBS[club], d = gap(), up = floor(...spot.pin) - p.y;
     $('#g-hole').textContent = `Hole ${hole + 1}`; $('#g-info').textContent = `Par ${card.par[hole]} · ${card.tees[tee][hole]} yd · Handicap ${card.hcp[hole]}`; $('#g-tees').value = tee;
-    $('#g-dist').innerHTML = `<b>${d < 25 ? `${Math.round(d * 3.281)} ft` : `${yards(d)} yd`}</b> to the pin${Math.abs(up) > 1 ? `, ${Math.abs(Math.round(up * 3.281))} ft ${up > 0 ? 'up' : 'down'}` : ''}<br>${o.name}${o.least < 0.95 && club !== PUTTER ? `, ${Math.round(o.least * 100)}–${Math.round(o.most * 100)}% distance` : ''}<br>Stroke ${strokes + 1} · wind ${Math.round(Math.hypot(...wind) * 2.237)} mph <span id="g-wind">↑</span>`;
+    $('#g-dist').innerHTML = `<b>${d < 25 ? `${Math.round(d * 3.281)} ft` : `${yards(d)} yd`}</b> to the pin${Math.abs(up) > 1 ? `, ${Math.abs(Math.round(up * 3.281))} ft ${up > 0 ? 'up' : 'down'}` : ''}<br>${o.name}${o.least < 0.95 && club !== PUTTER ? `, ${Math.round(o.least * 100)}–${Math.round(o.most * 100)}% distance` : ''}<i class="g-br"> · </i>Stroke ${strokes + 1} · wind ${Math.round(Math.hypot(...wind) * 2.237)} mph <span id="g-wind">↑</span>`;
     $('#g-club').textContent = club === PUTTER ? name : `${name} · ${Math.round(c * take(o))} yd`; 
   }
 
@@ -139,29 +144,32 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
     g2.fillStyle = '#37502c'; g2.fillRect(0, 0, W, D); const put = (l, c) => { g2.fillStyle = c; for (const q of l) { if (far(q.c, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) > L + 140) continue; g2.beginPath(); for (const r of q.r) { r.forEach((e, i) => { const [x, y] = T(e); i ? g2.lineTo(x, y) : g2.moveTo(x, y); }); g2.closePath(); } g2.fill('evenodd'); } };
     put(land.fairway, '#6f9a4c'); put(land.tee, '#86b35c'); put(water.map(w => ({ r: w.r.map(toPts), c: w.r[0].slice(0, 2) })), '#3f6d86'); put(land.sand, '#e4d3a2'); put(land.green, '#a5cf74');
     g2.fillStyle = '#22361e'; for (const [x, z, h] of trunks) { if (Math.abs(x - (a[0] + b[0]) / 2) > L || Math.abs(z - (a[1] + b[1]) / 2) > L) continue; const q = T([x, z]); if (q[0] < 0 || q[0] > W || q[1] < 0 || q[1] > D) continue; g2.beginPath(); g2.arc(...q, Math.max(1.5, h * 0.2 * k), 0, 7); g2.fill(); }
-    const u = aim(), c = T([p.x, p.z]), e = T([p.x + u[0] * sent(club, 1), p.z + u[1] * sent(club, 1)]); if (mode === 'aim' && club !== PUTTER) { g2.strokeStyle = '#fff'; g2.lineWidth = 2; g2.setLineDash([7, 6]); g2.beginPath(); g2.moveTo(...c); g2.lineTo(...e); g2.stroke(); g2.setLineDash([]); g2.beginPath(); g2.arc(...e, 6, 0, 7); g2.stroke(); }
+    const u = aim(), c = T([p.x, p.z]), far_ = sent(club, mark()), e = T([p.x + u[0] * far_, p.z + u[1] * far_]); if (mode === 'aim' && club !== PUTTER) { g2.strokeStyle = '#fff'; g2.lineWidth = 2; g2.setLineDash([7, 6]); g2.beginPath(); g2.moveTo(...c); g2.lineTo(...e); g2.stroke(); g2.setLineDash([]); g2.beginPath(); g2.arc(...e, 6, 0, 7); g2.stroke(); }
     const f = T(b); g2.strokeStyle = '#1b1b1b'; g2.lineWidth = 2; g2.beginPath(); g2.moveTo(...f); g2.lineTo(f[0], f[1] - 18); g2.stroke(); g2.fillStyle = '#d8482c'; g2.fillRect(f[0], f[1] - 18, 12, 8); g2.fillStyle = '#fff'; g2.strokeStyle = '#1b1b1b'; g2.beginPath(); g2.arc(...c, 5, 0, 7); g2.fill(); g2.stroke();
   }
 
   // ---- input
   const press = () => { if (mode !== 'aim') return; if (down >= 0) return strike((LINE - down) / 0.075); if (held < 0) { held = 0; power = 0; } };
   const let_ = () => { if (held < 0 || mode !== 'aim') return; held = -1; if (power < 0.03) { power = 0; return; } if (club === PUTTER) return strike(); down = top = LINE + (1 - LINE) * power / OVER; sw.textContent = 'Tap at the line'; };
-  const act = { less() { if (down >= 0) return; club = Math.max(0, club - 1); show(); map(); }, more() { if (down >= 0) return; club = Math.min(PUTTER, club + 1); show(); map(); }, next() { if (hole === 17) { sheet(true); address(); setUp(0); sheet(true); } else setUp(hole + 1); }, again() { setUp(hole); }, card() { sheet(); }, skip() { setUp(hole + 1); }, quit() { stop(); }, clear() { kept.score = {}; save(); sheet(false); setUp(0); } };
+  const act = { less() { if (down >= 0) return; plan = null; club = Math.max(0, club - 1); show(); map(); }, more() { if (down >= 0) return; plan = null; club = Math.min(PUTTER, club + 1); show(); map(); }, next() { if (hole === 17) { sheet(true); address(); setUp(0); sheet(true); } else setUp(hole + 1); }, again() { setUp(hole); }, card() { sheet(); }, skip() { setUp(hole + 1); }, quit() { stop(); }, clear() { kept.score = {}; save(); sheet(false); setUp(0); } };
   box.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { act[b.dataset.g](); dom.focus(); } }); $('#g-tees').addEventListener('change', e => { tee = e.target.value; setUp(hole); dom.focus(); });
   sw.addEventListener('pointerdown', e => { e.preventDefault(); try { sw.setPointerCapture(e.pointerId); } catch { /* already up */ } press(); }); sw.addEventListener('pointerup', let_); sw.addEventListener('pointercancel', () => { held = -1; power = 0; }); sw.addEventListener('contextmenu', e => e.preventDefault());
-  addEventListener('keydown', e => { if (mode === 'off' || e.ctrlKey || e.metaKey) return; if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(); } else if (e.repeat) return; else if (e.code === 'KeyQ') act.less(); else if (e.code === 'KeyE') act.more(); else if (e.code === 'Enter' && mode === 'done') { e.preventDefault(); act.next(); } });
-  addEventListener('keyup', e => { if (e.code === 'Space') let_(); }); dom.addEventListener('mousedown', () => { if (mode !== 'off' && document.pointerLockElement === dom) press(); }); addEventListener('mouseup', e => { if (e.target !== sw) let_(); });
+  addEventListener('keydown', e => { if (mode === 'off' || e.ctrlKey || e.metaKey) return; if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(); } else if (e.repeat) return; else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); push = e.code === 'ArrowUp' ? 1 : -1; pushed = 0; nudge(push); } else if (e.code === 'KeyQ') act.less(); else if (e.code === 'KeyE') act.more(); else if (e.code === 'Enter' && mode === 'done') { e.preventDefault(); act.next(); } });
+  addEventListener('keyup', e => { if (e.code === 'Space') let_(); if (/^Arrow(Up|Down)$/.test(e.code)) push = 0; }); addEventListener('blur', () => { push = 0; });
+  for (const b of box.querySelectorAll('[data-n]')) { const n = +b.dataset.n; b.addEventListener('pointerdown', e => { e.preventDefault(); push = n; pushed = 0; nudge(n); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => { push = 0; }); b.addEventListener('click', e => { if (!e.detail) nudge(n); }); b.addEventListener('contextmenu', e => e.preventDefault()); } dom.addEventListener('mousedown', () => { if (mode !== 'off' && document.pointerLockElement === dom) press(); }); addEventListener('mouseup', e => { if (e.target !== sw) let_(); });
 
   function start(n = kept.hole || 0) { if (mode !== 'off') return; was = season(); st.busy = true; if (st.fly) player.setFly(false); group.visible = true; box.hidden = false; document.body.classList.add('golfing'); mode = 'aim'; onChange?.(true, was); setUp(n); }
   function stop() { if (mode === 'off') return; mode = 'off'; lift = 0; camera.clearViewOffset(); st.busy = false; group.visible = false; box.hidden = true; $('#g-card').hidden = true; document.body.classList.remove('golfing'); player.become(st.who); player.go(p.x, p.z); onChange?.(false, was); }
 
   let mapAt = 0, idle = 0, lift = 0;
-  function frame_(want) { // on an upright phone the controls cover the bottom of the picture: raise it above them
+  function frame_(on) { // on an upright phone the controls cover the bottom of the picture: raise it until the ball clears them
+    let want = 0; if (on) { camera.updateMatrixWorld(); eye.set(p.x, p.y, p.z).project(camera); want = Math.max(0, Math.min(0.45, (1 - eye.y) / 2 + lift - ($('#g-play').offsetTop - 26) / innerHeight)); }
     if (Math.abs(want - lift) < 1e-3 && !want) { if (lift || camera.view?.enabled) { lift = 0; camera.clearViewOffset(); } return; } lift += (want - lift) * 0.15; const w = innerWidth, h = innerHeight; camera.setViewOffset(w, h, 0, h * lift, w, h);
   }
   function update(dt) {
     idle += dt; if (mode === 'aim' || mode === 'done') { if (held >= 0) { held += dt; const t = held / (club === PUTTER ? 1.9 : 1.15) % 2; power = (t < 1 ? t : 2 - t) * (club === PUTTER ? 1 : OVER); } if (down >= 0) { down -= dt * (1.05 + 0.35 * power) * (under().wild > 1.5 ? 1.12 : 1); if (down <= 0) strike(1.4); } } else if (mode === 'rest') { if ((wait -= dt) < 0) { address(); face(); club = pick(); show(); map(); } }
     else for (let i = Math.round(Math.min(dt, 0.1) / DT); i > 0 && (mode === 'fly' || mode === 'roll'); i--) step();
+    if (push && (pushed += dt) > 0.35) { const n = Math.floor((pushed - 0.35) * 24); if (n) { nudge(push * n); pushed -= n / 24; } } // held down, it runs
     if (st.stick.x && mode === 'aim' && down < 0) st.camYaw -= st.stick.x * dt * 0.8;
     const u = aim(), moving = mode === 'fly' || mode === 'roll', B = moving || mode === 'rest' ? before : p, snowy = snow.depthAt(p.x, p.z);
     hitAt += dt; const gone = moving || mode === 'rest', off = 0.84; // standing to the ball, side on to the hole
@@ -171,17 +179,17 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
       const sp = Math.hypot(v.x, v.z), d = sp > 0.5 && moving ? [v.x / sp, v.z / sp] : [-Math.sin(st.camYaw), -Math.cos(st.camYaw)], back = club === PUTTER ? 3.4 : 11, up = club === PUTTER ? 1.7 : 4.5; eye.set(p.x - d[0] * back, 0, p.z - d[1] * back); eye.y = Math.max(p.y + up, floor(eye.x, eye.z) + 1.6); cam.lerp(eye, 1 - Math.exp(-dt * (club === PUTTER ? 3 : 2.4))); cam.y = Math.max(cam.y, floor(cam.x, cam.z) + 1.2); camera.position.copy(cam); camera.lookAt(p.x, p.y + 0.3, p.z);
     } else if (mode === 'done') { const a = idle * 0.18; eye.set(p.x + Math.cos(a) * 6, 0, p.z + Math.sin(a) * 6); eye.y = floor(eye.x, eye.z) + 2.6; camera.position.lerp(eye, 1 - Math.exp(-dt * 2)); camera.lookAt(p.x, p.y + 1, p.z); }
     else { const h = club === PUTTER ? 2.0 : 1.85, bk = (club === PUTTER ? 3.6 : 4.0) * (camera.aspect < 1 ? 1.45 : 1), x = p.x - u[0] * bk, z = p.z - u[1] * bk; camera.position.set(x, Math.max(p.y + h, floor(x, z) + 0.9), z); const f = 30, t = Math.tan(Math.max(-0.7, Math.min(0.5, st.camPitch))); camera.lookAt(p.x + u[0] * f, p.y + h + t * (f + bk) , p.z + u[1] * f); }
-    frame_(camera.aspect < 1 && mode === 'aim' ? 0.2 : 0);
+    frame_(camera.aspect < 1 && mode === 'aim');
     const fov = camera.aspect < 1 ? 72 : 55; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
     const away = camera.position.distanceTo(ball.position); ball.scale.setScalar(Math.max(1, Math.min(1.7, away * 0.12))); ball.position.y += r * (ball.scale.x - 1); halo.visible = away > 9 && mode !== 'done'; halo.position.copy(ball.position); read.show(club === PUTTER && mode !== 'done' && mode !== 'fly', U.uTime.value, snowy); turf.update(dt);
     const fd = camera.position.distanceTo(pole.position), fs = Math.max(1, fd / 95); pole.scale.set(fs, 1 + (fs - 1) * 0.5, fs); flag.scale.setScalar(1 + (fs - 1) * 0.5); flag.rotation.y = Math.atan2(-wind[1], wind[0]) + 0.12 * Math.sin(idle * 3);
     const A = flag.geometry.attributes.position; for (let i = 0; i < A.count; i++) { const x = A.getX(i); A.setZ(i, Math.sin(idle * 6 - x * 9) * 0.05 * x / 0.6); } A.needsUpdate = true;
     if (moving) { const q = marks[marks.length - 1]; if (q.distanceTo(p) > 0.8 && marks.length < 700) marks.push(p.clone()); trail.geometry.dispose(); trail.geometry = new THREE.BufferGeometry().setFromPoints(marks.length > 1 ? marks : [p, p]); }
-    const showing = mode === 'aim', R = club === PUTTER ? Math.min(gap(), full(PUTTER)) : sent(club, held >= 0 || down >= 0 ? power : Math.min(1, level())); ring.visible = showing && club !== PUTTER; // where it would carry on level ground
+    const showing = mode === 'aim', R = club === PUTTER ? sent(PUTTER, mark()) : sent(club, held >= 0 || down >= 0 ? power : mark()); ring.visible = showing && club !== PUTTER; // where it would carry on level ground
     path.forEach((m, i) => { const s = (i + 1) / path.length * R, x = p.x + u[0] * s, z = p.z + u[1] * s; m.visible = showing && club === PUTTER; if (!m.visible) return; m.position.set(x, floor(x, z) + 0.02 + snowy, z); m.scale.setScalar(Math.max(0.22, camera.position.distanceTo(m.position) * 0.03)); });
     if (showing) { const x = p.x + u[0] * R, z = p.z + u[1] * R; ring.position.set(x, floor(x, z) + 0.12 + snowy, z); ring.scale.setScalar(Math.max(0.6, camera.position.distanceTo(ring.position) * 0.012)); }
     const at = f => club === PUTTER ? f * 100 : (LINE + (1 - LINE) * f / OVER) * 100; $('#g-meter i').style.width = `${power ? at(power) : 0}%`; $('#g-meter').classList.toggle('putt', club === PUTTER); { const b = $('#g-meter b'); b.hidden = down < 0; b.style.left = `${Math.max(0, down) * 100}%`; } const w = $('#g-wind'); if (w) w.style.transform = `rotate(${Math.atan2(wind[0], -wind[1]) + st.camYaw}rad)`;
-    { const n = mode === 'aim' ? level() : 2, m = $('#g-meter u'); m.hidden = n > 1; m.style.left = `${at(Math.min(1, n))}%`; } // enough on level ground
+    { const n = mode === 'aim' ? mark() : 2, m = $('#g-meter u'); m.hidden = n > OVER; m.style.left = `${Math.min(99, at(n))}%`; if (n < 2) { const t = `Aim for ${Math.round(sent(club, n) / unit())} ${club === PUTTER ? 'ft' : 'yd'}`, e = $('#g-aim'); if (e.textContent !== t) e.textContent = t; } }
     if ((mapAt += dt) > (moving || held >= 0 ? 0.15 : 0.2)) { mapAt = 0; map(); }
   }
   return { get on() { return mode !== 'off'; }, get state() { return { hole, mode, strokes, club, p: p.toArray(), pin: spot?.pin, gap: spot && gap(), need: spot && need(), score: kept.score }; }, start, stop, update, press, release: let_, setPower(f, err = 0) { held = -1; power = f; strike(err); }, setUp, layout, lie };
