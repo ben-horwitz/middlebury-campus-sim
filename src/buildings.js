@@ -408,6 +408,8 @@ function buildingMaterial() {
     fragmentShader: /* glsl */`${LIGHT}${FOG}
       uniform vec3 uTrim, uBase, uGlass;
       varying vec3 vWorld, vN, vCol; varying vec4 vFac, vStyle, vWin, vExt;
+      float inked(float x, float w) { return floor(x) * w + min(fract(x), w); }
+      float stripe(float x, float w, float f) { f = max(f * 1.4, 1e-4); return (inked(x + f * 0.5, w) - inked(x - f * 0.5, w)) / f; } // share of a pixel f wide covered by lines w wide, one per unit: fades to an even tone, no ripples
       vec3 pane(vec3 n, vec3 v, float room) { // dark room behind, sky and trees reflected in front
         vec3 r = reflect(-v, n); float f = 0.05 + 0.75 * pow(1.0 - max(dot(n, v), 0.0), 4.0);
         vec3 out0 = mix(vec3(0.09, 0.09, 0.07) + uWinter * 0.10, skyColor(r) * 1.1, smoothstep(-0.02, 0.22, r.y + 0.10 * (vnoise(vWorld.xz * 0.7 + r.xz * 9.0) - 0.5)));
@@ -431,8 +433,9 @@ function buildingMaterial() {
             col = mix(col, uTrim * 0.9, smoothstep(top - 0.5 - fw, top - 0.5 + fw, h) * (1.0 - smoothstep(top + 0.02, top + 0.02 + fw, h)));
             if (kind > 1.35) { // brick
               col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.30) * 1.18;
-              float br = floor(h / 0.076), bf = fract(h / 0.076), bx = u / 0.215 + 0.5 * mod(br, 2.0), near = 1.0 - smoothstep(0.012, 0.05, fw);
-              col *= mix(1.0, 0.90 + 0.22 * vnoise(vec2(floor(bx) * 3.7, br * 5.1)), near); col = mix(col, vec3(0.62, 0.58, 0.53), 0.07 * (1.0 - near) + 0.55 * near * (1.0 - smoothstep(0.0, 0.10 + fw * 6.0, min(bf, min(fract(bx), 1.0 - fract(bx)) * 2.8))));
+              float br = floor(h / 0.076), bx = u / 0.215 + 0.5 * mod(br, 2.0), fh1 = fwidth(h) / 0.076, fu = fwidth(u) / 0.215, near = 1.0 - smoothstep(0.35, 1.0, max(fh1, fu));
+              float bed = stripe(h / 0.076 + 0.07, 0.14, fh1), head = mix(0.05, stripe(bx + 0.025, 0.05, fu), 1.0 - smoothstep(0.3, 0.8, fh1));
+              col *= mix(1.0, 0.90 + 0.22 * vnoise(vec2(floor(bx) * 3.7, br * 5.1)), near); col = mix(col, vec3(0.62, 0.58, 0.53), 0.5 * (bed + head * (1.0 - bed)));
             } else if (kind > 1.25) { // laid stone, quarry-faced
               float r0 = h / 0.44 + 0.3 * vnoise(vec2(u * 0.13, 3.0)), row = floor(r0), f = fract(r0), hh = 0.44;
               float bay0 = floor(u / 1.7 + row * 0.37), part = step(0.42, vnoise(vec2(bay0 * 4.7, row * 9.1))), cut = 0.36 + 0.3 * vnoise(vec2(bay0 * 2.3 + 9.0, row * 5.3)); // random ashlar: some courses split in two
@@ -440,7 +443,7 @@ function buildingMaterial() {
               float len = 0.42 + 0.5 * vnoise(vec2(row * 7.3, bay0 * 3.0)), bu = fract(u / 1.7 + floor(row) * 0.37) * 1.7 / len, id = floor(bu) + bay0 * 7.0, e = min(min(min(fract(bu), 1.0 - fract(bu)) * len, (1.7 / len - bu) * len), min(f, 1.0 - f) * hh);
               float t = vnoise(vec2(id * 5.3, row * 3.7)); vec3 tint = mix(vec3(0.76, 0.77, 0.80), vec3(1.16, 1.14, 1.09), t); tint = mix(tint, vec3(1.0, 0.89, 0.76), 0.5 * smoothstep(0.68, 0.82, vnoise(vec2(id * 2.9 + 11.0, row * 6.1))));
               col *= mix(vec3(1.0), tint * (0.90 + 0.24 * (vnoise(wall * 19.0) * 0.6 + vnoise(wall * 57.0) * 0.4)) * mix(0.74, 1.0, smoothstep(0.0, 0.016 + fw, e)), detail);
-            } else if (kind > 1.1) { float b = fract(h / 0.14), seen = 1.0 - smoothstep(0.018, 0.06, fwidth(h)); col *= 1.0 - 0.06 * (1.0 - seen); col *= 1.0 - seen * (0.42 * (1.0 - smoothstep(0.05, 0.05 + fw * 7.0, b)) + 0.06 * (1.0 - b)); }
+            } else if (kind > 1.1) { float f = fwidth(h) / 0.14; col *= 1.0 - 0.42 * stripe(h / 0.14, 0.10, f) - 0.06 * mix(0.5, 1.0 - fract(h / 0.14), 1.0 - smoothstep(0.3, 0.8, f)); }
             else col *= 1.0 - 0.18 * detail * (1.0 - smoothstep(0.006, 0.02 + fw, min(fract(h / 0.62) * 0.62, fract(u / 1.24 + 0.5 * floor(h / 0.62)) * 1.24)));   // dressed blocks
             float fh = vStyle.x, ww = vStyle.y, bay = vStyle.z, span = vStyle.w, lift = vWin.w, low = step(h, lift), fl = low > 0.5 ? -1.0 : floor((h - lift) / fh), y0 = low > 0.5 ? 0.0 : lift + fl * fh;
             float wh = low > 0.5 ? vExt.z : vWin.x, sl = low > 0.5 ? vExt.w : vWin.y, tz = floor(vWin.z + 0.5), pairs = step(99.5, tz), t2 = mod(tz, 100.0), type = low > 0.5 ? floor(t2 / 10.0 + 0.01) : mod(t2, 10.0), cx = (fract(u / bay) - 0.5) * bay, topc = top - vExt.x * cx - abs(vExt.x) * ww * 0.5;
