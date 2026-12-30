@@ -153,8 +153,8 @@ export function createGolf({ data, card, scene, camera, dom, player, heightAt, s
     else for (let i = Math.round(Math.min(dt, 0.1) / DT); i > 0 && (mode === 'fly' || mode === 'roll'); i--) step();
     if (st.stick.x && mode === 'aim') st.camYaw -= st.stick.x * dt * 0.8;
     const u = aim(), moving = mode === 'fly' || mode === 'roll', B = moving || mode === 'rest' ? before : p, snowy = snow.depthAt(p.x, p.z);
-    hitAt += dt; const gone = moving || mode === 'rest', cat = st.who !== 'rider', off = cat ? 0.84 : 1.25, behind = cat ? 0 : 0.25; // the panther stands to the ball, side on to the hole
-    player.stand(dt, B.x + u[1] * off - u[0] * behind, B.z - u[0] * off - u[1] * behind, st.camYaw - (cat ? Math.PI / 2 : 0.25), { back: held >= 0 ? power : 0, through: gone ? Math.min(1, 0.05 + hitAt / 0.32) : 0, putt: club === PUTTER });
+    hitAt += dt; const gone = moving || mode === 'rest', off = 0.84; // standing to the ball, side on to the hole
+    player.stand(dt, B.x + u[1] * off, B.z - u[0] * off, st.camYaw - Math.PI / 2, { back: held >= 0 ? power : 0, through: gone ? Math.min(1, 0.05 + hitAt / 0.32) : 0, putt: club === PUTTER });
     const r = 0.04; ball.position.set(p.x, p.y + r + snowy, p.z);
     if (moving || mode === 'rest') { // follow the ball, a little behind and above
       const sp = Math.hypot(v.x, v.z), d = sp > 0.5 && moving ? [v.x / sp, v.z / sp] : [-Math.sin(st.camYaw), -Math.cos(st.camYaw)], back = club === PUTTER ? 3.4 : 11, up = club === PUTTER ? 1.7 : 4.5; eye.set(p.x - d[0] * back, 0, p.z - d[1] * back); eye.y = Math.max(p.y + up, floor(eye.x, eye.z) + 1.6); cam.lerp(eye, 1 - Math.exp(-dt * (club === PUTTER ? 3 : 2.4))); cam.y = Math.max(cam.y, floor(cam.x, cam.z) + 1.2); camera.position.copy(cam); camera.lookAt(p.x, p.y + 0.3, p.z);

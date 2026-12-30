@@ -49,7 +49,7 @@ export function buildLayer(data, field, renderer) {
 
   // ---- paved areas and courts
   for (const a of data.areas) if (a.k === 'paving') fill(a.rings.map(toPts), a.c || C.lot, 1, a.joint ? 8 : 0);
-  for (const a of data.areas) if (a.field && a.field.size > 4500) { const f = a.field; pitch(f, a.name === 'Youngman Field' ? 'football' : /Kohn/.test(a.name) ? 'hockey' : 'soccer', frame(f)); }
+  for (const a of data.areas) if (a.field?.kind) { const f = a.field; if (/ball$/.test(f.kind) && f.home) diamond(f, toPts(a.rings[0]), { fill, line, strip }); else pitch(f, f.kind, frame(f)); }
   if (data.track) track(data.track, frame(data.track));
   for (const c of data.courts || []) court(c, frame(c));
   // ---- roads and walks. Drives go under the walks that cross them; streets go over the walks that end at them
@@ -108,6 +108,17 @@ export function buildLayer(data, field, renderer) {
       }`,
   }));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); mesh.frustumCulled = false; const scene = new THREE.Scene(), cam = new THREE.Camera(); scene.add(mesh);
+  // lettering on the football field: end zones and yard numbers, painted from a small picture of it (plain lettering, no logo)
+  const F = data.areas.find(a => a.field?.kind === 'football')?.field;
+  if (F) {
+    const Y = 0.9144, S = 24, cv = document.createElement('canvas'), g = cv.getContext('2d'), w = 50, l = 112; cv.width = w * S; cv.height = l * S; g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const put = (t, across, along, turn, h, wide) => { g.save(); g.translate((across + w / 2) * S, (along + l / 2) * S); g.rotate(turn); g.font = `800 ${h * S * 1.4}px "National Park", Georgia, serif`; g.scale(wide ? wide * S / g.measureText(t).width : 1, 1); g.fillText(t, 0, h * S * 0.06); g.restore(); };
+    put('MIDDLEBURY', 0, -55 * Y, 0, 5.4, 43); put('PANTHERS', 0, 55 * Y, Math.PI, 5.4, 36);
+    for (let y = -40; y <= 40; y += 10) for (const s of [-1, 1]) put(String(50 - Math.abs(y)).split('').join('\u200a '), s * 17.6, y * Y, s * -Math.PI / 2, 1.9);
+    const map = new THREE.CanvasTexture(cv); map.anisotropy = 8; const c = (p, q) => [F.at[0] + F.u[0] * p - F.u[1] * q, F.at[1] + F.u[1] * p + F.u[0] * q], a = c(-l / 2, w / 2), b = c(-l / 2, -w / 2), d = c(l / 2, -w / 2), e = c(l / 2, w / 2), q = new THREE.BufferGeometry(); // u runs south: across runs west to east
+    q.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...e, ...b, ...b, ...e, ...d], 2)); q.setAttribute('aUv', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0], 2)); q.boundingSphere = geo.boundingSphere || new THREE.Sphere(new THREE.Vector3(), 1e5);
+    const m = new THREE.Mesh(q, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: { uRect, map: { value: map } }, vertexShader: 'attribute vec2 aUv; varying vec2 vUv; uniform vec4 uRect; void main() { vUv = aUv; gl_Position = vec4((position.xy - uRect.xy) / uRect.zw * 2.0 - 1.0, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { if (texture2D(map, vUv).r < 0.5) discard; gl_FragColor = vec4(vec3(0.95) * 0.5, 0.5); }' })); m.frustumCulled = false; m.renderOrder = 2; scene.add(m);
+  }
   const target = (w, h, samples) => new THREE.WebGLRenderTarget(w, h, { samples, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
   const big = Math.min(Q.ground, renderer.capabilities.maxTextureSize), k = big / Math.max(field.W, field.D), far = target(Math.round(field.W * k), Math.round(field.D * k), 0), near = target(Q.window, Q.window, 4), clear = new THREE.Color();
   function draw(rt, x, z, w, d) { const o = renderer.getRenderTarget(), a = renderer.getClearAlpha(); renderer.getClearColor(clear); uRect.value.set(x, z, w, d); renderer.setClearColor(0, 0); renderer.setRenderTarget(rt); renderer.clear(); const auto = renderer.shadowMap.autoUpdate; renderer.render(scene, cam); renderer.shadowMap.autoUpdate = auto; renderer.setRenderTarget(o); renderer.setClearColor(clear, a); }
@@ -132,7 +143,7 @@ export function readFields(data) {
     if (a.k !== 'pitch') continue; const r = toPts(a.rings[0]), n = r.length, size = Math.abs(r.reduce((t, p, i) => { const q = r[(i + 1) % n]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
     const L = i => Math.hypot(r[(i + 1) % n][0] - r[i][0], r[(i + 1) % n][1] - r[i][1]), k = r.map((_, i) => i).sort((i, j) => L(j) - L(i))[0], l = L(k), u = [(r[(k + 1) % n][0] - r[k][0]) / l, (r[(k + 1) % n][1] - r[k][1]) / l];
     const P = r.map(p => p[0] * u[0] + p[1] * u[1]), S = r.map(p => p[1] * u[0] - p[0] * u[1]), p0 = (Math.min(...P) + Math.max(...P)) / 2, s0 = (Math.min(...S) + Math.max(...S)) / 2, long = Math.max(...P) - Math.min(...P), wide = Math.max(...S) - Math.min(...S);
-    a.field = { at: [u[0] * p0 - u[1] * s0, u[1] * p0 + u[0] * s0], u, long, wide, size };
+    a.field = { at: [u[0] * p0 - u[1] * s0, u[1] * p0 + u[0] * s0], u, long, wide, size }; for (const f of data.fields || []) if (Math.hypot(f.near[0] - a.field.at[0], f.near[1] - a.field.at[1]) < (f.within || 14)) Object.assign(a.field, f); // only fields the aerial shows marked get lines and goals: the rest is mown grass
     if (a.c && parseInt(a.c.slice(5), 16) > parseInt(a.c.slice(1, 3), 16) + 15 && size > 120 && size < 320 && n <= 6) { a.sharp = true; data.courts.push({ at: a.field.at, u, c: a.c, bare: true }); }
   }
 }
@@ -159,13 +170,27 @@ function track(t, { fill, strip, line, at }) {
 }
 
 // Lines on grass and turf: football (yards), soccer, field hockey
+// A ball diamond: { home, base: metres between bases, skin: true when the infield is all dirt, foul: length of the lines }.
+// Second base lies straight along `dir` from home.
+function diamond(f, ring, { fill, line, strip }) {
+  const DIRT = '#5a4234', TURF = '#2f5540', W = '#f4f4f0', [hx, hz] = f.home, k = Math.SQRT1_2, P = (a, b) => [hx + (a - b) * k, hz + (a + b) * k], circle = (x, z, r, a = 0, b = 2 * Math.PI) => Array.from({ length: 41 }, (_, i) => { const t = a + (b - a) * i / 40; return [x + Math.cos(t) * r, z + Math.sin(t) * r]; }); // P: metres up the first-base line and the third-base line; the field opens south
+  const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length, inner = ring.map(([x, z]) => { const l = Math.hypot(x - cx, z - cz); return [x + (cx - x) / l * 4.6, z + (cz - z) / l * 4.6]; }), B = f.base;
+  fill([ring], DIRT, 0.5); fill([inner], TURF, 0.5, 4); const R = f.reach, m = [hx, hz + f.mound], from = Math.atan2(P(R * 1.02, 0)[1] - m[1], P(R * 1.02, 0)[0] - m[0]);
+  const arc = circle(m[0], m[1], R, 0, 2 * Math.PI).filter(([x, z]) => z - hz > Math.abs(x - hx) - 1.6); arc.sort((a, b) => Math.atan2(a[0] - hx, a[1] - hz) - Math.atan2(b[0] - hx, b[1] - hz)); fill([[P(-1.2, -1.2), ...arc]], DIRT, 0.5);
+  if (!f.skin) { fill([[P(1.8, 1.8), P(B - 1.5, 1.8), P(B - 1.5, B - 1.5), P(1.8, B - 1.5)]], TURF, 0.5, 4); fill([circle(...m, 2.75)], DIRT, 0.5); }
+  fill([circle(hx, hz, f.skin ? 2.6 : 3.9)], DIRT, 0.5); for (const e of [P(f.foul, 0), P(0, f.foul)]) line([[hx, hz], e], 0.12, W, 0.5);
+  for (const b of [P(B - 0.2, 0.2), P(B, B), P(0.2, B - 0.2)]) fill([circle(...b, 0.32)], W, 0.5); fill([[[hx - 0.25, hz - 0.2], [hx + 0.25, hz - 0.2], [hx + 0.25, hz + 0.05], [hx, hz + 0.28], [hx - 0.25, hz + 0.05]]], W, 0.5); fill([[[m[0] - 0.4, m[1] - 0.09], [m[0] + 0.4, m[1] - 0.09], [m[0] + 0.4, m[1] + 0.09], [m[0] - 0.4, m[1] + 0.09]]], W, 0.5);
+  for (const s of [-1, 1]) line([[hx + s * 0.4, hz - 0.95], [hx + s * 1.6, hz - 0.95], [hx + s * 1.6, hz + 0.95], [hx + s * 0.4, hz + 0.95], [hx + s * 0.4, hz - 0.95]], 0.08, W, 0.5); if (f.skin) line(circle(...m, 2.44), 0.08, W, 0.5);
+}
+
 function pitch(f, kind, { fill, line, at }) {
   const w = '#f4f4f0', box = (p, q) => [at(-p, -q), at(p, -q), at(p, q), at(-p, q), at(-p, -q)], arc = (p, q, r, a, b) => Array.from({ length: 33 }, (_, i) => { const t = a + (b - a) * i / 32; return at(p + Math.cos(t) * r, q + Math.sin(t) * r); });
   const put = (P, t) => line(P, t, w, 0.5);
   if (kind === 'football') {
-    const Y = 0.9144, L = 60 * Y, W = 26.667 * Y; put(box(L, W), 0.3); for (let y = -50; y <= 50; y += 5) put([at(y * Y, -W), at(y * Y, W)], 0.12);
+    const Y = 0.9144, L = 60 * Y, W = 26.667 * Y; fill([box(60.4, 34.4).slice(0, 4)], '#8d8f90', 1, 9); fill([[at(-47, 32), at(44, 32), at(44, 39.6), at(-47, 39.6)]], '#8d8f90', 1, 9); fill([box(57.6, 32.6).slice(0, 4)], '#2a5f41', 0.5); fill([box(L + 1.5, W + 1.6).slice(0, 4)], '#1b2450', 0.5); fill([box(50 * Y, W).slice(0, 4)], '#2a5f41', 0.5); for (let k = -10; k < 10; k += 2) fill([[at(k * 5 * Y, -W), at((k + 1) * 5 * Y, -W), at((k + 1) * 5 * Y, W), at(k * 5 * Y, W)]], '#27583c', 0.5);
+    for (const s of [-1, 1]) fill([[at(-30 * Y, s * W), at(30 * Y, s * W), at(30 * Y, s * (W + 1.7)), at(-30 * Y, s * (W + 1.7))]], w, 0.5); put(box(L, W), 0.3); for (let y = -50; y <= 50; y += 5) put([at(y * Y, -W), at(y * Y, W)], 0.12);
     for (let y = -49; y < 50; y++) if (y % 5) for (const q of [-W + 0.6, -6.1, 6.1, W - 0.6]) put([at(y * Y, q - 0.32), at(y * Y, q + 0.32)], 0.1);
-    for (const s of [-1, 1]) { const e = [at(s * 50 * Y, -W), at(s * L, -W), at(s * L, W), at(s * 50 * Y, W)]; fill([e], '#25376a', 0.5); put(box(L, W), 0.3); put([at(s * 50 * Y, -W), at(s * 50 * Y, W)], 0.2); }
+    for (const s of [-1, 1]) { const e = [at(s * 50 * Y, -W), at(s * L, -W), at(s * L, W), at(s * 50 * Y, W)]; fill([e], '#1b2450', 0.5); put(box(L, W), 0.3); put([at(s * 50 * Y, -W), at(s * 50 * Y, W)], 0.2); }
   } else if (kind === 'hockey') {
     const L = 45.7, W = 27.5; fill([box(L + 5, W + 4).slice(0, 4)], '#2c479c', 0.5); fill([box(L, W).slice(0, 4)], '#55803a', 0.5); put(box(L, W), 0.1); for (const p of [-22.9, 0, 22.9]) put([at(p, -W), at(p, W)], 0.1);
     for (const s of [-1, 1]) put([at(s * L, -16.4), ...Array.from({ length: 25 }, (_, i) => { const a = Math.PI * i / 24; return at(s * (L - Math.sin(a) * 14.63), -Math.cos(a) * 16.4); }), at(s * L, 16.4)], 0.1);

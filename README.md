@@ -117,6 +117,17 @@ included in this project.
 - **Lettering**: National Park typeface, SIL Open Font License, in `vendor/national-park/`.
 - **three.js** 0.170.0: MIT, vendored in `vendor/three/`.
 
+## Campus life
+
+- **Parking**: `python3 tools/bake_lots.py --name middlebury --osm full.json` works out the marked spaces of every mapped lot
+  (style.json `ground.stalls`), checked against the aerials. `src/cars.js` shapes the cars, which belong to no real make.
+- **Traffic and people**: `src/life.js` parks cars, drives them along the mapped streets on the right, and walks people along the mapped
+  paths. `src/crowd.js` draws the people. Who is where is made up. Bike racks, benches and lamps are at OpenStreetMap's positions;
+  the lawn chairs are placed by us.
+- **Alumni Stadium** (`src/stadium.js`): plan from the state's aerial, heights from the laser scan, look from the college's drone
+  photograph (https://athletics.middlebury.edu/images/2026/9/3/DJI_0016.JPG). The college's logo at midfield is left out.
+- **Playing fields**: only fields that show markings in the aerials get lines and goals (`ground.fields`).
+
 ## Buildings up close
 
 `tools/bake_roofs.py` turns the laser scan of every larger roof into clean flat planes with real walls where the height

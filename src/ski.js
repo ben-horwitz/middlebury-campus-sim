@@ -157,7 +157,7 @@ export async function createSki({ name, renderer, camera, player, snow, onLeave 
   const cells = new Map(), put = (x, z, r) => { const k = `${Math.floor(x / 8)},${Math.floor(z / 8)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push([x, z, r]); }; for (const [x, z, h] of pts) put(x, z, Math.min(0.5, 0.08 + h * 0.015)); for (const s of solids) if (Array.isArray(s)) put(...s); const boxes = solids.filter(s => !Array.isArray(s));
 
   // ---- the skier: whoever you are on campus, on skis
-  const rig = new THREE.Group(), cat = createPanther(() => {}), pro = createRider(true); { const m = new THREE.Mesh(boardShape(), solidMaterial(0.4)); cat.rig.add(m); }
+  const rig = new THREE.Group(), cat = createPanther(() => {}), pro = createRider('ski'); { const m = new THREE.Mesh(boardShape(), solidMaterial(0.4)); cat.rig.add(m); }
   rig.add(cat.rig, pro.rig); const TR = 700, tp = new Float32Array(TR * 8 * 3), tg = new THREE.BufferGeometry(); // the two grooves your skis leave
   { const ix = []; for (let i = 0; i < TR; i++) for (const o of [0, 2]) { const a = i * 8 + o, b = a + 4; ix.push(a, b, a + 1, a + 1, b, b + 1); } tg.setIndex(ix); tg.setAttribute('position', new THREE.BufferAttribute(tp, 3).setUsage(THREE.DynamicDrawUsage)); }
   const trail = new THREE.Mesh(tg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: { ...U }, vertexShader: 'varying vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',

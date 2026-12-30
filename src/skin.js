@@ -52,5 +52,5 @@ export function buildSkin({ rig, bones, flesh, mat, cell: C, lo, n, soft, colour
     }
     posA.needsUpdate = nrmA.needsUpdate = true;
   }
-  return { field, update };
+  return { field, update, geo, who, how }; // who, how: the four bones and weights of each point (crowd.js moves them on the graphics card)
 }

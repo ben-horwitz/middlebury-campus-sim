@@ -22,7 +22,9 @@ import { installDebug } from './debug.js';
 import { buildShops } from './shops.js';
 import { createSigns } from './signs.js';
 import { createGolf } from './golf.js';
+import { createLife } from './life.js';
 import { buildStructures, buildDecks } from './built.js';
+import { lowerGround } from './stadium.js';
 import { LANDMARKS, buildLandmarks } from './landmarks/index.js';
 import { toPts, inside, area } from './geom.js';
 
@@ -69,11 +71,12 @@ async function main() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
 
   bar(0.45, 'Buildings'); await tick();
-  const field = makeHeightField(data.terrain), { heightAt } = field, box = [field.x0, field.z0, field.x0 + field.W, field.z0 + field.D];
+  if (data.stadium) lowerGround(data.terrain); const field = makeHeightField(data.terrain), { heightAt } = field, box = [field.x0, field.z0, field.x0 + field.W, field.z0 + field.D];
   const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS)), kit => buildStructures(data, heightAt, kit));
   const landmarks = buildLandmarks(buildings.records, heightAt);
 
   bar(0.6, 'Ground'); await tick();
+  await Promise.race([document.fonts.load('750 80px "National Park"'), new Promise(r => setTimeout(r, 2500))]).catch(() => {}); // the shop boards and the football field are lettered with it
   let pts = [];
   const ground = paintGround(data, field, renderer, (...a) => { pts = placeTrees(data, buildings, { blocked: treeMask(data, field) }); paintLitter(pts)(...a); });
   const past = horizon && horizonHeight(horizon), terrain = buildTerrain(field, ground, past), layer = buildLayer(data, field, renderer), grass = buildGrass();
@@ -85,11 +88,11 @@ async function main() {
   for (const [x, z, h, k] of pts) { const y = heightAt(x, z); buildings.solids.addTrunk(x, z, Math.min(0.55, 0.05 + h * 0.016) * (k === 'p' ? 0.9 : 1), y - 1, y + h * 0.5); } // about as thick as they are drawn
   bar(0.9, 'Light'); await tick();
 
-  await Promise.race([document.fonts.load('750 80px "National Park"'), new Promise(r => setTimeout(r, 2500))]).catch(() => {}); // the shop boards are lettered with it
   const shops = buildShops({ shops: style?.shops, heightAt, solids: buildings.solids }); scene.add(shops.group);
   const player = createPlayer({ camera, dom: canvas, heightAt, solids: buildings.solids, snow, bound: box });
   scene.add(player.rig); const touch = createTouch({ dom: canvas, player }); if (TOUCH) document.body.classList.add('touch');
-  const shadows = createShadows({ renderer, scene, player: player.rig, onPass: trees.forShadow, hide: [sky.mesh, terrain, grass, ...snow.group, ...(far ? [far] : [])] });
+  bar(0.94, 'People arriving'); await tick(); const life = createLife({ data, heightAt, solids: buildings.solids, snow, player }); scene.add(life.group);
+  const shadows = createShadows({ renderer, scene, player: player.rig, onPass: trees.forShadow, hide: [life.moving, sky.mesh, terrain, grass, ...snow.group, ...(far ? [far] : [])] });
 
   // ---- season and weather: the buttons, keys 1 and 2, N for snowfall, ?season=winter in the address
   const SKY = [0, 0.45, 0.92], SAY = ['Let it snow', 'Snow harder', 'Stop the snow']; let level = 0, over = 0, season = '';
@@ -168,7 +171,7 @@ async function main() {
     U.uTime.value += dt; if (golf.on) golf.update(dt); else { player.update(dt); signs.update(performance.now()); } touch.update();
     const fc = window.toolkit?.freeCam; // debug: a free camera { pos: [x, y, z], at: [x, y, z] }
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
-    camera.updateMatrixWorld(); sky.update(camera.position);
+    camera.updateMatrixWorld(); sky.update(camera.position); life.update(dt, camera);
     const walking = !player.state.fly && !fc, want = snow.state.sky; snow.update(dt, player.pos, camera, renderer.domElement.height, !player.state.fly);
     if (Math.abs(want - over) > 0.004) { over = want; setWeather(over); }
     // shadows follow you; from the air, the ground you are looking at
@@ -177,8 +180,8 @@ async function main() {
     place(performance.now());
     renderer.render(scene, camera);
   };
-  const info = { name, buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats };
-  installDebug({ renderer, frame, player, heightAt, info, camera, records: buildings.records, solids: buildings.solids, trunks: pts, snow, choose, snowfall, golf, ground, shops: shops.placed });
+  const info = { name, buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, life: life.stats };
+  installDebug({ renderer, frame, player, heightAt, info, camera, records: buildings.records, solids: buildings.solids, trunks: pts, snow, choose, snowfall, golf, ground, life, shops: shops.placed });
   console.info('toolkit: built', info);
 
   // keep it smooth: if frames run long for a while, draw fewer pixels; if there is room, draw more

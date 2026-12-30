@@ -1,4 +1,5 @@
 // rider.js: the other character, a football player on an electric scooter with the ball tucked under one arm.
+// On the golf course the scooter and ball stay behind and it plays with a club; at the Snow Bowl it skis.
 //
 // Uniform from photographs of Middlebury home games: navy jersey and pants, white numerals, belt, socks and gloves, navy
 // helmet with white wings and stripes. The number is 00, so it is nobody's in particular; no logo, lettering or likeness.
@@ -8,6 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solidMaterial, paint } from './look.js';
 import { buildSkin } from './skin.js';
+import { ironShape } from './golfer.js';
 
 const NAVY = '#13264d', WHITE = '#dfe0e2', STEEL = '#8d9299', BLACK = '#17181b', LEATHER = '#6e3a20', WHEEL = 0.112, GLOW = '#7cc4ff', DECK = 0.125;
 const join = list => mergeGeometries(list.map(g => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; }));
@@ -22,7 +24,8 @@ export function skiShape(length, width, hex) {
   g.computeVertexNormals(); return join([paint(g, hex), paint(new THREE.BoxGeometry(width * 0.72, 0.03, 0.30).translate(0, 0.024, 0.0), BLACK)]);
 }
 
-export function createRider(ski = false) { // ski: on skis with poles (ski.js), no scooter and no ball
+export function createRider(kit = 'scooter') { // or 'ski': on skis with poles (ski.js); or 'golf': on foot with a club (golf.js)
+  const ski = kit === 'ski', golf = kit === 'golf', scoot = kit === 'scooter';
   const rig = new THREE.Group(), lean = new THREE.Group(), bones = [], flesh = [], cloth = solidMaterial(0), shiny = solidMaterial(0.4); rig.add(lean);
   const hard = (g, to, m = shiny) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; to.add(q); return q; };
   const bone = parent => { const g = new THREE.Group(); parent.add(g); g.userData.i = bones.push(g) - 1; return g; };
@@ -32,13 +35,13 @@ export function createRider(ski = false) { // ski: on skis with poles (ski.js), 
   const steer = new THREE.Group(), front = new THREE.Group(), back = new THREE.Group(); lean.add(steer, back); steer.add(front); steer.position.set(0, 0, -0.44); front.position.set(0, WHEEL, 0); back.position.set(0, WHEEL, 0.40);
   const deck = new THREE.Shape(); deck.moveTo(-0.055, -0.34); deck.lineTo(0.055, -0.34); deck.quadraticCurveTo(0.082, -0.30, 0.082, -0.2); deck.lineTo(0.082, 0.22); deck.quadraticCurveTo(0.08, 0.31, 0.04, 0.33); deck.lineTo(-0.04, 0.33); deck.quadraticCurveTo(-0.08, 0.31, -0.082, 0.22); deck.lineTo(-0.082, -0.2); deck.quadraticCurveTo(-0.082, -0.30, -0.055, -0.34);
   const plate = (h, y, hex, s = 1) => paint(new THREE.ExtrudeGeometry(deck, { depth: h, bevelEnabled: false, curveSegments: 8 }).rotateX(Math.PI / 2).scale(s, 1, s).translate(0, y, 0), hex);
-  if (!ski) hard(join([plate(0.055, DECK - 0.004, BLACK, 1.12), plate(0.012, DECK - 0.036, GLOW, 1.14), plate(0.006, DECK, '#2b2d31', 1.02), rod([0, 0.105, -0.31], [0, 0.26, -0.425], 0.019, STEEL), rod([-0.032, 0.105, 0.30], [-0.032, WHEEL, 0.40], 0.009, STEEL), rod([0.032, 0.105, 0.30], [0.032, WHEEL, 0.40], 0.009, STEEL),
+  if (scoot) hard(join([plate(0.055, DECK - 0.004, BLACK, 1.12), plate(0.012, DECK - 0.036, GLOW, 1.14), plate(0.006, DECK, '#2b2d31', 1.02), rod([0, 0.105, -0.31], [0, 0.26, -0.425], 0.019, STEEL), rod([-0.032, 0.105, 0.30], [-0.032, WHEEL, 0.40], 0.009, STEEL), rod([0.032, 0.105, 0.30], [0.032, WHEEL, 0.40], 0.009, STEEL),
     paint(new THREE.CylinderGeometry(0.128, 0.128, 0.066, 20, 1, true, -0.5, 1.6).rotateZ(Math.PI / 2).translate(0, WHEEL, 0.40), NAVY), paint(new THREE.BoxGeometry(0.05, 0.022, 0.012).translate(0, 0.20, 0.512), '#ff2a22')]), lean).material.side = THREE.DoubleSide;
   const BAR = 1.0, GRIP = 0.10; // the stem rakes back toward the rider
-  if (!ski) hard(join([rod([0, 0.21, 0.012], [0, BAR, GRIP], 0.024, BLACK), rod([0, 0.24, 0.015], [0, 0.50, 0.042], 0.031, NAVY), paint(new THREE.BoxGeometry(0.10, 0.055, 0.03).rotateX(-0.7).translate(0, BAR + 0.02, GRIP - 0.005), BLACK), paint(new THREE.BoxGeometry(0.075, 0.035, 0.004).rotateX(-0.7).translate(0, BAR + 0.034, GRIP + 0.008), GLOW), paint(new THREE.CylinderGeometry(0.036, 0.030, 0.05, 18).rotateX(Math.PI / 2).translate(0, 0.84, 0.045), BLACK), paint(new THREE.CylinderGeometry(0.030, 0.030, 0.006, 18).rotateX(Math.PI / 2).translate(0, 0.84, 0.018), '#fffbe8'), rod([-0.27, BAR, GRIP], [0.27, BAR, GRIP], 0.0125, STEEL), rod([-0.28, BAR, GRIP], [-0.16, BAR, GRIP], 0.018, BLACK), rod([0.16, BAR, GRIP], [0.28, BAR, GRIP], 0.018, BLACK),
+  if (scoot) hard(join([rod([0, 0.21, 0.012], [0, BAR, GRIP], 0.024, BLACK), rod([0, 0.24, 0.015], [0, 0.50, 0.042], 0.031, NAVY), paint(new THREE.BoxGeometry(0.10, 0.055, 0.03).rotateX(-0.7).translate(0, BAR + 0.02, GRIP - 0.005), BLACK), paint(new THREE.BoxGeometry(0.075, 0.035, 0.004).rotateX(-0.7).translate(0, BAR + 0.034, GRIP + 0.008), GLOW), paint(new THREE.CylinderGeometry(0.036, 0.030, 0.05, 18).rotateX(Math.PI / 2).translate(0, 0.84, 0.045), BLACK), paint(new THREE.CylinderGeometry(0.030, 0.030, 0.006, 18).rotateX(Math.PI / 2).translate(0, 0.84, 0.018), '#fffbe8'), rod([-0.27, BAR, GRIP], [0.27, BAR, GRIP], 0.0125, STEEL), rod([-0.28, BAR, GRIP], [-0.16, BAR, GRIP], 0.018, BLACK), rod([0.16, BAR, GRIP], [0.28, BAR, GRIP], 0.018, BLACK),
     rod([-0.03, 0.225, 0.013], [-0.03, WHEEL, 0], 0.009, STEEL), rod([0.03, 0.225, 0.013], [0.03, WHEEL, 0], 0.009, STEEL), rod([-0.036, 0.225, 0.013], [0.036, 0.225, 0.013], 0.013, STEEL)]), steer);
   const wheel = () => join([paint(new THREE.TorusGeometry(WHEEL - 0.024, 0.024, 12, 32).rotateY(Math.PI / 2), BLACK), rod([-0.024, 0, 0], [0.024, 0, 0], 0.058, STEEL), rod([-0.028, 0, 0], [0.028, 0, 0], 0.02, NAVY), ...[0, 1, 2, 3, 4].map(i => { const a = i * 1.2566; return rod([0, 0, 0], [0, Math.cos(a) * 0.08, Math.sin(a) * 0.08], 0.0085, WHITE); })]);
-  if (!ski) { hard(wheel(), front); hard(wheel(), back); }
+  if (scoot) { hard(wheel(), front); hard(wheel(), back); }
 
   // ---- the player
   const pelvis = bone(lean), torso = bone(pelvis), head = new THREE.Group(); torso.position.set(0, 0.07, 0); torso.add(head); head.position.set(0, 0.655, -0.025);
@@ -78,8 +81,21 @@ export function createRider(ski = false) { // ski: on skis with poles (ski.js), 
       L.hand.position.copy(B); L.hand.rotation.set(sit ? 0.9 : 0.50 + tuck * 0.85, L.s * -0.12, 0);
     }
   }
+  // ---- golf: the ball in front, the hole off the left shoulder. The hands swing round a point at the breastbone, the club
+  // hinges at the wrists, and hips, shoulders and back heel follow. o: { back 0..1, through 0..1, putt }
+  const CHEST = V(0, 1.33, -0.20), REACH = 0.50, TEE = V(0, 0.02, -0.84), LONG = CHEST.distanceTo(TEE) - REACH, club = new THREE.Group(), fall = TEE.clone().sub(CHEST).normalize(), H = V(0, 0, 0), C = V(0, 0, 0); let swing = 0;
+  if (golf) { hard(ironShape(LONG), club); lean.add(club); }
+  function address(dt, { back = 0, through = 0, putt = false }) {
+    time += dt; const goal = through > 0 ? -through * (putt ? 0.45 : 2.25) : back * (putt ? 0.45 : 2.05); swing += (goal - swing) * Math.min(1, dt * (through > 0 ? 22 : 12)); const big = putt ? 0 : swing / 2.1, on = Math.max(0, -big);
+    pelvis.position.set(-0.07 * on, 0.90 + 0.03 * on + 0.003 * Math.sin(time * 1.8), 0.10 - 0.05 * on); pelvis.rotation.set(-0.26 + 0.14 * on, -0.45 * big, 0); torso.rotation.set(-0.24 + 0.14 * on, -0.75 * big, 0); head.rotation.set(-0.10 + 0.20 * on, 1.0 * Math.max(0, big) + 0.7 * Math.max(0, on - 0.3), 0);
+    pelvis.updateMatrix(); torso.updateMatrix(); M.multiplyMatrices(pelvis.matrix, torso.matrix);
+    const heel = Math.max(0, on - 0.3); leg(left, -0.23, 0, 0, 0.22, 0, -0.15); leg(right, 0.23, 0.02 * heel, 0, -0.12 + 0.5 * heel, -0.9 * heel, 0.15);
+    H.copy(fall).multiplyScalar(Math.cos(swing)).addScaledVector(V(1, 0, 0), Math.sin(swing)); club.position.copy(CHEST).addScaledVector(H, REACH); const c = swing + (putt ? 0 : Math.sign(swing) * Math.min(1.35, Math.abs(swing) * 0.85)); C.copy(fall).multiplyScalar(Math.cos(c)).addScaledVector(V(1, 0, 0), Math.sin(c)); club.quaternion.setFromUnitVectors(DOWN, C);
+    for (const L of [left, right]) { A.set(L.s * 0.225, 0.435, 0).applyMatrix4(M); H.copy(club.position).addScaledVector(C, L.s > 0 ? 0.08 : 0); H.x += L.s * 0.012; limb(L.upper, L.fore, A, H, 0.29, 0.26, V(L.s * 0.7, -0.7, 0.4)); L.hand.position.copy(B); L.hand.quaternion.copy(L.fore.quaternion); }
+  }
   function pose(dt, o, rest) {
     if (ski && !rest) return glide(dt, o);
+    if (golf && !rest) return address(dt, o);
     time += dt; tuck = ease(tuck, o.speed > 8.5 ? 1 : 0, dt * 4); push = 0; air = ease(air, o.air ? 1 : 0, dt * 9);
     phase = push > 0.05 ? (phase + o.moved / 4.6) % 1 : 0; bank = ease(bank, THREE.MathUtils.clamp(o.dyaw * o.speed * 0.045, -0.38, 0.38), dt * 6);
     rig.position.y = -Math.min(o.sink, 0.12); rig.rotation.x = air * THREE.MathUtils.clamp(o.vy * 0.06, -0.2, 0.3); lean.rotation.z = bank; steer.rotation.y = THREE.MathUtils.clamp(o.dyaw * 0.10, -0.5, 0.5); front.rotation.x = back.rotation.x -= o.moved / WHEEL;
@@ -139,7 +155,7 @@ export function createRider(ski = false) { // ski: on skis with poles (ski.js), 
     ...[-1, 1].flatMap(s => [tube([[s * 0.036, -0.030, -0.177], [s * 0.036, -0.068, -0.187], [s * 0.034, -0.106, -0.179]], 0.0050, WHITE), tube([[s * 0.108, 0.030, -0.080], [s * 0.112, -0.030, -0.060], [s * 0.108, -0.092, -0.060]], 0.0052, WHITE), tube([[s * 0.108, -0.070, -0.020], [s * 0.070, -0.118, -0.085], [0, -0.126, -0.115]], 0.0055, WHITE)]),
     paint(new THREE.SphereGeometry(0.030, 14, 10).scale(1.1, 0.7, 0.7).translate(0, -0.124, -0.112), WHITE),
   ]), head);
-  if (!ski) {
+  if (scoot) {
   const ball = new THREE.SphereGeometry(1, 28, 18), bp = ball.attributes.position; for (let i = 0; i < bp.count; i++) { const y = bp.getY(i), r = Math.pow(Math.max(0, 1 - y * y), 0.28); bp.setXYZ(i, bp.getX(i) * r * 0.083, y * 0.142, bp.getZ(i) * r * 0.083); } ball.computeVertexNormals(); // pointed ends
   const held = new THREE.Group(); held.position.set(-0.262, 0.215, -0.115); held.rotation.set(1.25, 0, 0.12); torso.add(held);
   hard(join([paint(ball, LEATHER), ...[-0.03, -0.015, 0, 0.015, 0.03].map(y => rod([-0.0805, y, 0.012], [-0.0805, y, -0.012], 0.0028, WHITE)), rod([-0.0820, -0.04, 0], [-0.0820, 0.04, 0], 0.0026, WHITE)]), held);

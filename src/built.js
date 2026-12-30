@@ -5,6 +5,7 @@
 // roadway is a piece of the ground lifted onto it (terrain.js deckMesh), so its lines are the ones layer.js painted.
 import { toPts, area } from './geom.js';
 import { deckMesh } from './terrain.js';
+import { buildStadium } from './stadium.js';
 
 const STONE = 1.3, PLAIN = 2;
 const unit = (a, b) => { const x = b[0] - a[0], z = b[1] - a[1], l = Math.hypot(x, z) || 1; return [x / l, z / l, l]; };
@@ -116,11 +117,13 @@ export function buildStructures(data, heightAt, { solids, rgb, batch }) {
   // ---- rings of stones: a labyrinth, a fire pit
   for (const [x, z, R, h, c] of data.circles || []) { const n = Math.max(7, Math.round(2 * Math.PI * R / 0.62)); B = batch(x, z); for (let i = 0; i < n; i++) { if (R > 1 && h < 0.3 && i === 0) continue; const a = i / n * 2 * Math.PI, p = [x + Math.cos(a) * R, z + Math.sin(a) * R], y = heightAt(...p), k = 0.36 + 0.16 * Math.sin(i * 7.3 + R); prism(rect(...p, [-Math.sin(a), Math.cos(a)], k, 0.26 + h * 0.3), y - 0.2, y + h * (0.75 + 0.35 * Math.sin(i * 3.1)), hex(c, 0.92 + 0.1 * Math.sin(i * 5)), { solid: h > 0.35 }); } }
 
+  if (data.stadium) buildStadium({ hex, prism, bar, face, solids, heightAt, batch: (x, z) => { B = batch(x, z); } });
+
   // ---- goals
-  for (const a of data.areas) if (a.field?.size > 4500 && !(data.courts || []).some(c => !c.bare && Math.hypot(c.at[0] - a.field.at[0], c.at[1] - a.field.at[1]) < 55)) {
-    const f = a.field, white = hex('#f2f2ee'), yellow = hex('#e8c12c'), at = (p, q) => [f.at[0] + f.u[0] * p - f.u[1] * q, f.at[1] + f.u[1] * p + f.u[0] * q], foot = a.name === 'Youngman Field', hockey = /Kohn/.test(a.name || ''); B = batch(...f.at);
+  for (const a of data.areas) if (/football|hockey|soccer/.test(a.field?.kind)) {
+    const f = a.field, white = hex('#f2f2ee'), at = (p, q) => [f.at[0] + f.u[0] * p - f.u[1] * q, f.at[1] + f.u[1] * p + f.u[0] * q], foot = a.field.kind === 'football', hockey = a.field.kind === 'hockey'; B = batch(...f.at);
     for (const s of [-1, 1]) { const L = foot ? 54.864 : hockey ? 45.7 : Math.min(52.5, f.long / 2 - 5), w = foot ? 2.82 : hockey ? 1.83 : 3.66, h = foot ? 3.05 : hockey ? 2.14 : 2.44, P = (p, q, y) => { const g = at(s * p, q); return [g[0], heightAt(...at(s * L, 0)) + y, g[1]]; }, bars = foot ? [[P(L + 2, 0, -1), P(L + 2, 0, 2.2)], [P(L + 2, 0, 2.2), P(L, 0, h)], [P(L, -w, h), P(L, w, h)], [P(L, -w, h), P(L, -w, 10.6)], [P(L, w, h), P(L, w, 10.6)]] : [[P(L, -w, 0), P(L, -w, h)], [P(L, w, 0), P(L, w, h)], [P(L, -w, h), P(L, w, h)], [P(L, -w, h), P(L + 1.8, -w, 0)], [P(L, w, h), P(L + 1.8, w, 0)], [P(L + 1.8, -w, 0.05), P(L + 1.8, w, 0.05)]];
-      for (const [p, q] of bars) bar(p, q, foot ? 0.16 : 0.1, foot ? yellow : white); const post = foot ? [[L + 2, 0]] : [[L, -w], [L, w]]; for (const [p, q] of post) { const g = at(s * p, q); solids.addTrunk(g[0], g[1], 0.14, heightAt(...g) - 1, heightAt(...g) + h); } }
+      for (const [p, q] of bars) bar(p, q, foot ? 0.16 : 0.1, white); const post = foot ? [[L + 2, 0]] : [[L, -w], [L, w]]; for (const [p, q] of post) { const g = at(s * p, q); solids.addTrunk(g[0], g[1], 0.14, heightAt(...g) - 1, heightAt(...g) + h); } }
   }
 
   // ---- solar trackers: a panel on a post, all turned to the sun

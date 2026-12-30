@@ -14,6 +14,9 @@ const ball = (r, x, y, z, hex, sx = 1, sy = 1, sz = 1, turn = 0) => paint(new TH
 const tube = (pts, r, hex) => paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p))), pts.length * 7, r, 8), hex);
 const join = list => mergeGeometries(list.map(g => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; }));
 
+// an iron hanging down from the grip, LONG metres to the head
+export function ironShape(LONG) { return join([paint(new THREE.CylinderGeometry(0.008, 0.006, LONG, 8).translate(0, -LONG / 2, 0), '#c3c8cd'), paint(new THREE.CylinderGeometry(0.016, 0.013, 0.30, 10).translate(0, 0.03, 0), '#1b1d20'), paint(new THREE.BoxGeometry(0.034, 0.05, 0.10).translate(0, -LONG + 0.01, -0.035), '#8f979e')]); }
+
 export function createGolfer() {
   const rig = new THREE.Group(), body = new THREE.Group(), bones = [], flesh = []; rig.add(body);
   const bone = (to, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); to.add(g); g.userData.i = bones.push(g) - 1; return g; };
@@ -40,7 +43,7 @@ export function createGolfer() {
 
   // ---- the club, held in both paws
   const club = new THREE.Group(), REACH = 0.44, CHEST = V(0, 1.10, -0.10), BALL = V(0, 0.02, -0.84), LONG = CHEST.distanceTo(BALL) - REACH; rig.add(club);
-  const iron = new THREE.Mesh(join([paint(new THREE.CylinderGeometry(0.008, 0.006, LONG, 8).translate(0, -LONG / 2, 0), '#c3c8cd'), paint(new THREE.CylinderGeometry(0.016, 0.013, 0.30, 10).translate(0, 0.03, 0), '#1b1d20'), paint(new THREE.BoxGeometry(0.034, 0.05, 0.10).translate(0, -LONG + 0.01, -0.035), '#8f979e')]), solidMaterial(0.4)); iron.frustumCulled = false; club.add(iron);
+  const iron = new THREE.Mesh(ironShape(LONG), solidMaterial(0.4)); iron.frustumCulled = false; club.add(iron);
 
   // ---- motion
   const A = V(0, 0, 0), B = V(0, 0, 0), D = V(0, 0, 0), K = V(0, 0, 0), W = V(0, 0, 0), POLE = V(0, 0, 0), M = new THREE.Matrix4(), I = new THREE.Quaternion(), U = 0.27, Q = 0.27, sin = Math.sin;
