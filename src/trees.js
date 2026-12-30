@@ -212,7 +212,7 @@ const spread = (k, h) => { const s = SPECIES[k]; return s.conifer ? Math.min(s.R
 
 export function paintLitter(pts) { // fallen leaves under each broadleaf, thickest near the trunk, blown a little east
   return (ctx, X, Z, s) => { const r = rng(5); for (const [x, z, h, k] of pts) { const sp = SPECIES[k]; if (!sp.fall || h < 4) continue; const w = spread(k, h) * 1.25, c = sp.fall[Math.floor(r() * sp.fall.length)], g = ctx.createRadialGradient(X(x + 0.7), Z(z), 0, X(x + 0.7), Z(z), w * s);
-    ctx.globalAlpha = 0.34; g.addColorStop(0, c); g.addColorStop(0.55, c); g.addColorStop(1, c + '00'); ctx.fillStyle = g; ctx.fillRect(X(x + 0.7 - w), Z(z - w), 2 * w * s, 2 * w * s); ctx.globalAlpha = 0.6;
+    ctx.globalAlpha = 0.15; g.addColorStop(0, c); g.addColorStop(0.55, c); g.addColorStop(1, c + '00'); ctx.fillStyle = g; ctx.fillRect(X(x + 0.7 - w), Z(z - w), 2 * w * s, 2 * w * s); ctx.globalAlpha = 0.42;
     for (let i = 0; i < w * 16; i++) { const a = r() * 6.3, d = w * 1.15 * Math.pow(r(), 0.7), q = 0.8 + r() * 1.3; ctx.fillStyle = sp.fall[Math.floor(r() * sp.fall.length)]; ctx.fillRect(X(x + 0.7 + Math.cos(a) * d), Z(z + Math.sin(a) * d), q, q); } } ctx.globalAlpha = 1; };
 }
 
